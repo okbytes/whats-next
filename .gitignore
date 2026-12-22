@@ -1,0 +1,12 @@
+.DS_Store
+DerivedData/
+build/
+dist/
+*.xcodeproj/
+*.xcworkspace/xcuserdata/
+*.xcuserdatad/
+*.xcuserstate
+.swiftpm/
+.build/
+.compile
+buildServer.json

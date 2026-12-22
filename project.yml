@@ -1,0 +1,43 @@
+name: WhatsNext
+options:
+  bundleIdPrefix: com.okbytes
+  deploymentTarget:
+    macOS: "15.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+
+settings:
+  base:
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "6.0"
+    ARCHS: arm64
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_STRICT_CONCURRENCY: complete
+    WHATS_NEXT_BUNDLE_IDENTIFIER: com.okbytes.whats-next
+  configs:
+    Debug:
+      WHATS_NEXT_BUNDLE_IDENTIFIER: com.okbytes.whats-next.dev
+    Release:
+      ENABLE_HARDENED_RUNTIME: YES
+      DEPLOYMENT_POSTPROCESSING: YES
+      STRIP_INSTALLED_PRODUCT: YES
+      STRIP_SWIFT_SYMBOLS: YES
+      DEAD_CODE_STRIPPING: YES
+
+targets:
+  WhatsNext:
+    type: application
+    platform: macOS
+    sources:
+      - path: WhatsNext
+    settings:
+      base:
+        PRODUCT_NAME: "What's Next"
+        PRODUCT_BUNDLE_IDENTIFIER: "$(WHATS_NEXT_BUNDLE_IDENTIFIER)"
+        INFOPLIST_FILE: WhatsNext/Info.plist
+        CODE_SIGN_ENTITLEMENTS: WhatsNext/WhatsNext.entitlements
+        COMBINE_HIDPI_IMAGES: YES
+      configs:
+        Debug:
+          PRODUCT_NAME: "What's Next Dev"
