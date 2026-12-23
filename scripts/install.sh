@@ -17,8 +17,8 @@ WORK_DIR=""
 STAGING_DIR=""
 
 cleanup() {
-    [ -n "$WORK_DIR" ] && rm -rf "$WORK_DIR"
-    [ -n "$STAGING_DIR" ] && rm -rf "$STAGING_DIR"
+    if [ -n "$WORK_DIR" ]; then rm -rf "$WORK_DIR"; fi
+    if [ -n "$STAGING_DIR" ]; then rm -rf "$STAGING_DIR"; fi
 }
 trap cleanup EXIT
 

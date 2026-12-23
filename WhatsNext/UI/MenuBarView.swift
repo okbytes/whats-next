@@ -11,20 +11,10 @@ struct CalendarMenuBarLabel: View {
                 now: model.clock.now,
                 showTitles: model.showTitles,
                 inProgressMode: model.inProgressMode)
-            if display.showsIcon {
-                let font = NSFont.monospacedDigitSystemFont(ofSize: 14, weight: .medium)
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Image(systemName: "calendar")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(height: font.capHeight)
-                        .alignmentGuide(.firstTextBaseline) { $0.height }
-                        .accessibilityHidden(true)
-                    Text(display.text)
-                        .font(Font(font))
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel("What's Next: \(display.text)")
+            if display.showsIcon, let label = timeLabel(display.text) {
+                Image(nsImage: label)
+                    .renderingMode(.template)
+                    .accessibilityLabel("What's Next: \(display.text)")
             } else {
                 Text(display.text)
                     .monospacedDigit()
@@ -34,6 +24,27 @@ struct CalendarMenuBarLabel: View {
             Image(systemName: "calendar")
                 .accessibilityLabel("What's Next: calendar access needed")
         }
+    }
+
+    // MenuBarExtra applies its own sizing to separate image and text labels.
+    // Render them together so the calendar stays aligned with the digits.
+    private func timeLabel(_ text: String) -> NSImage? {
+        let font = NSFont.monospacedDigitSystemFont(ofSize: 14, weight: .medium)
+        let renderer = ImageRenderer(content:
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Image(systemName: "calendar")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 11, height: font.capHeight)
+                    .alignmentGuide(.firstTextBaseline) { $0.height }
+                Text(verbatim: text)
+                    .font(Font(font))
+            }
+            .fixedSize()
+            .foregroundStyle(.black)
+        )
+        renderer.scale = 2
+        return renderer.nsImage
     }
 }
 
