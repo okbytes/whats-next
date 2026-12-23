@@ -7,7 +7,7 @@ Extracted and stripped down from [Tinycast](https://github.com/okbytes/tinycast)
 ## What it does
 
 - **Auto-hiding menu bar**: Disappears completely when nothing is upcoming today (reopen the app from Finder or Spotlight anytime to open Settings).
-- **Compact display**: Shows compact clock time when an hour or more away (`10a`, `10:30a`), exact minutes under an hour (`49m`), `Now` at start, and `-25m` (count down) or `+25m` (count up) while in progress — with 18-char capped titles (`Standup · 10a`) or a minimal calendar glyph anchor in time-only mode (`at 10a`, `in 49m`, `-25m`).
+- **Compact display**: With titles, shows compact clock time when an hour or more away (`10a`, `10:30a`), exact minutes under an hour (`49m`), `Now` at start, and `-25m` (count down) or `+25m` (count up) while in progress — with 18-char capped titles (`Standup · 10a`) or a minimal calendar glyph anchor in time-only mode (`10:00 AM`, `49m`, `-25m`).
 - **Show titles & in-progress style**: Binary **Show titles** switch (great for published free/busy calendars), **Count down (`-25m`) / Count up (`+25m`)** option, and a native **Day starts at** time picker (default **6:00 AM**, DST-safe).
 - **Click for today's schedule**: Compact time ranges (`10:00–10:30 AM`) for today's remaining events, **Dismiss** (with **Restore Dismissed**), and click-to-open in Calendar.app (series-level for recurring events).
 - **Zero polling**: Reloads EventKit only on coalesced `.EKEventStoreChanged`, wake, day rollover, time-zone/clock changes, or calendar toggles — and sleeps its single timer directly to the next visible transition, event boundary, or midnight rollover instead of ticking every minute.

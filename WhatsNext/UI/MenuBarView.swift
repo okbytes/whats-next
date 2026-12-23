@@ -12,11 +12,16 @@ struct CalendarMenuBarLabel: View {
                 showTitles: model.showTitles,
                 inProgressMode: model.inProgressMode)
             if display.showsIcon {
-                HStack(spacing: 4) {
+                let font = NSFont.monospacedDigitSystemFont(ofSize: 14, weight: .medium)
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Image(systemName: "calendar")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(height: font.capHeight)
+                        .alignmentGuide(.firstTextBaseline) { $0.height }
                         .accessibilityHidden(true)
                     Text(display.text)
-                        .monospacedDigit()
+                        .font(Font(font))
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("What's Next: \(display.text)")

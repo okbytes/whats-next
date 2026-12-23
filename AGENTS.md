@@ -20,9 +20,9 @@ Built primarily for Brett's work Mac (published free/busy calendar) and personal
   - No colored calendar dot in the menu bar.
   - Binary **Show titles** toggle (no `"Busy"` heuristics).
   - Title cap is `18` characters (`…`) with `·` separator.
-  - `>= 60m` out: compact clock dropping `:00` on whole hours (`10a`, `10:30a`, `2p`; `14:00` in 24-hour locales).
+  - With titles, `>= 60m` out: compact clock dropping `:00` on whole hours (`10a`, `10:30a`, `2p`; `14:00` in 24-hour locales).
   - `<= 59m` out: exact minutes (`59m`…`1m`).
-  - Time-only (or blank title): anchored with monochrome SF Symbol `calendar` + `at 10a`, `in 49m`, `Now`, `-25m`, or `+25m`.
+  - Time-only (or blank title): anchored with monochrome SF Symbol `calendar` + `10:00 AM`, `49m`, `Now`, `-25m`, or `+25m`.
   - **Count up in progress** toggle (defaults off): countdown (`Now` for first 5 min, then `-25m`…`-1m`, `-1.5h` when `>1h` left) vs count up (`Now` for first minute, then `+1m`…`+59m`, `+1h`/`+1.5h` `>=1h`). Brett is evaluating both on his work Mac.
 - **Dropdown menu:** Today's remaining events only (plus imminent 30-min cross-midnight grace), click opens `ical://ekevent/…` (series-level for recurring events), **Quit** (not "Quit What's Next").
 - **Settings window:** Fixed `400pt` width (not horizontally draggable), vertically resizable up to the exact height of all calendars (`contentMaxSize.height` clamped via `.onGeometryChange` so no dead space appears below the list), internally scrollable **Calendars** card, native `.stepperField` time picker for **Day starts at** (`dayStartMinutes`, default `6:00 AM`, no subtext), honest `SMAppService` **Launch at login** (handles `.requiresApproval` with Open Login Items + Cancel), version footer at bottom, window released on close.

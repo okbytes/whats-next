@@ -329,20 +329,32 @@ struct CalendarTests {
             inProgressTitled == MenuBarDisplay(text: "Standup · -25m", showsIcon: false),
             "titled in-progress countdown reads Standup · -25m")
 
-        // Titles OFF (time-only): calendar icon anchor + "at 10a" / "in 49m" / "Now" / "-25m" / "+25m".
+        // Titles OFF (time-only): calendar icon anchor + "10:00 AM" / "49m" / "Now" / "-25m" / "+25m".
         let distantTimeOnly = MenuBarSummary.menuBarDisplay(
             for: standup, now: start.addingTimeInterval(-90 * 60), showTitles: false,
             calendar: calendar)
         expect(
-            distantTimeOnly == MenuBarDisplay(text: "at 10a", showsIcon: true),
-            "time-only distant display anchors with icon and 'at 10a'")
+            distantTimeOnly.showsIcon && normalizeSpace(distantTimeOnly.text) == "10:00 AM",
+            "time-only distant display anchors with icon and '10:00 AM'")
+
+        let afternoon = event(
+            id: "pm", title: "", starting: start.addingTimeInterval(3 * 3600 + 45 * 60), minutes: 30)
+        let pmDisplay = MenuBarSummary.menuBarDisplay(
+            for: afternoon, now: start, showTitles: true, calendar: calendar)
+        expect(pmDisplay.showsIcon && normalizeSpace(pmDisplay.text) == "1:45 PM",
+            "blank title uses the full afternoon clock")
+        expect(
+            MenuBarSummary.menuBarDisplay(
+                for: afternoon, now: start, showTitles: false, calendar: cal24
+            ) == MenuBarDisplay(text: "13:45", showsIcon: true),
+            "time-only display respects the 24-hour clock")
 
         let soonTimeOnly = MenuBarSummary.menuBarDisplay(
             for: standup, now: start.addingTimeInterval(-49 * 60), showTitles: false,
             calendar: calendar)
         expect(
-            soonTimeOnly == MenuBarDisplay(text: "in 49m", showsIcon: true),
-            "time-only upcoming display anchors with icon and 'in 49m'")
+            soonTimeOnly == MenuBarDisplay(text: "49m", showsIcon: true),
+            "time-only upcoming display anchors with icon and '49m'")
 
         let inProgressTimeOnly = MenuBarSummary.menuBarDisplay(
             for: standup, now: start.addingTimeInterval(25 * 60 + 0.05), showTitles: false,
@@ -356,7 +368,7 @@ struct CalendarTests {
             for: blank, now: start.addingTimeInterval(-49 * 60), showTitles: true,
             calendar: calendar)
         expect(
-            blankDisplay == MenuBarDisplay(text: "in 49m", showsIcon: true),
+            blankDisplay == MenuBarDisplay(text: "49m", showsIcon: true),
             "blank title falls back to anchored time-only display")
 
         // Title cap is 18 characters.

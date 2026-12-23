@@ -201,7 +201,7 @@ enum MenuBarSummary {
 
     /// Menu bar display payload:
     /// - With a visible title: `Standup · 10a`, `Standup · 49m`, `Standup · Now`, `Standup · -25m` / `+25m`
-    /// - Time-only (anchored with a calendar glyph): `at 10a`, `in 49m`, `Now`, `-25m` / `+25m`
+    /// - Time-only (anchored with a calendar glyph): `10:00 AM`, `49m`, `Now`, `-25m` / `+25m`
     static func menuBarDisplay(
         for event: MeetingEvent,
         now: Date,
@@ -211,36 +211,37 @@ enum MenuBarSummary {
     ) -> MenuBarDisplay {
         if let visible = visibleTitle(for: event.title, showTitles: showTitles) {
             let timing = countdown(
-                for: event, now: now, inProgressMode: inProgressMode, includePreposition: false,
+                for: event, now: now, inProgressMode: inProgressMode,
                 calendar: calendar)
             return MenuBarDisplay(text: "\(title(visible)) · \(timing)", showsIcon: false)
         }
         let timing = countdown(
-            for: event, now: now, inProgressMode: inProgressMode, includePreposition: true,
+            for: event, now: now, inProgressMode: inProgressMode, useFullClock: true,
             calendar: calendar)
         return MenuBarDisplay(text: timing, showsIcon: true)
     }
 
     /// Compact timing string:
-    /// - Upcoming > 59m: compact clock (`10a`, `10:30a`, `14:00`), prefixed with `at ` when anchored
-    /// - Upcoming <= 59m: `59m`..`1m`, prefixed with `in ` when anchored
+    /// - Upcoming > 59m: full clock for time-only labels, compact clock with titles
+    /// - Upcoming <= 59m: `59m`..`1m`
     /// - In progress (`.remaining`): `Now` for first 5 min, then `-25m` (or `-1.5h` when > 1 hr left)
     /// - In progress (`.elapsed`): `Now` for first minute, then `+1m`..`+59m` (or `+1h`, `+1.5h` >= 1 hr)
     static func countdown(
         for event: MeetingEvent,
         now: Date,
         inProgressMode: InProgressMode = .remaining,
-        includePreposition: Bool = false,
+        useFullClock: Bool = false,
         calendar: Calendar = .current
     ) -> String {
         if now < event.start {
             let delta = event.start.timeIntervalSince(now)
             if delta > minuteCountdownThreshold {
-                let clockText = compactClock(event.start, calendar: calendar)
-                return includePreposition ? "at \(clockText)" : clockText
+                return useFullClock
+                    ? clock(event.start, calendar: calendar)
+                    : compactClock(event.start, calendar: calendar)
             }
             let minutes = max(1, Int((delta / 60).rounded(.up)))
-            return includePreposition ? "in \(minutes)m" : "\(minutes)m"
+            return "\(minutes)m"
         }
 
         guard now < event.end else { return "Now" }
