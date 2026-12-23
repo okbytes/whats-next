@@ -20,7 +20,6 @@ final class AppModel {
     private enum Key: String {
         case showTitles
         case dayStartMinutes
-        case inProgressMode
         // Legacy keys from earlier draft for clean migration.
         case legacyEventTitleMode = "eventTitleMode"
         case legacyDayStartHour = "dayStartHour"
@@ -34,13 +33,6 @@ final class AppModel {
         didSet {
             defaults.set(dayStartMinutes, forKey: Key.dayStartMinutes.rawValue)
             syncMenuBarVisibility()
-            clock.reschedule()
-        }
-    }
-
-    var inProgressMode: InProgressMode {
-        didSet {
-            defaults.set(inProgressMode.rawValue, forKey: Key.inProgressMode.rawValue)
             clock.reschedule()
         }
     }
@@ -67,9 +59,6 @@ final class AppModel {
             dayStartMinutes = MenuBarSummary.defaultDayStartMinutes
         }
 
-        inProgressMode =
-            (defaults.object(forKey: Key.inProgressMode.rawValue) as? Int)
-            .flatMap(InProgressMode.init(rawValue:)) ?? .remaining
     }
 
     var menuBarEvent: MeetingEvent? {
@@ -121,7 +110,6 @@ final class AppModel {
                     from: self.store.events,
                     now: now,
                     dayStartMinutes: self.dayStartMinutes,
-                    inProgressMode: self.inProgressMode,
                     dismissed: self.dismissed,
                     calendar: .current)
             },

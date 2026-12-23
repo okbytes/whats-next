@@ -9,9 +9,8 @@ struct CalendarMenuBarLabel: View {
             let display = MenuBarSummary.menuBarDisplay(
                 for: meeting,
                 now: model.clock.now,
-                showTitles: model.showTitles,
-                inProgressMode: model.inProgressMode)
-            if display.showsIcon, let label = timeLabel(display.text) {
+                showTitles: model.showTitles)
+            if let badge = display.badge, let label = timeLabel(display.text, badge: badge) {
                 Image(nsImage: label)
                     .renderingMode(.template)
                     .accessibilityLabel("What's Next: \(display.text)")
@@ -27,16 +26,20 @@ struct CalendarMenuBarLabel: View {
     }
 
     // MenuBarExtra applies its own sizing to separate image and text labels.
-    // Render them together so the calendar stays aligned with the digits.
-    private func timeLabel(_ text: String) -> NSImage? {
+    // Render them together so the badge stays aligned with the digits.
+    private func timeLabel(_ text: String, badge: MenuBarDisplay.Badge) -> NSImage? {
+        let symbol = switch badge {
+        case .at: "at"
+        case .upcoming: "hourglass"
+        case .playing: "play.fill"
+        }
         let font = NSFont.monospacedDigitSystemFont(ofSize: 14, weight: .medium)
         let renderer = ImageRenderer(content:
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Image(systemName: "calendar")
+            HStack(spacing: 4) {
+                Image(systemName: symbol)
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 11, height: font.capHeight)
-                    .alignmentGuide(.firstTextBaseline) { $0.height }
+                    .frame(width: 14, height: 14)
                 Text(verbatim: text)
                     .font(Font(font))
             }

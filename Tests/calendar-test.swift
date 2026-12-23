@@ -1,5 +1,5 @@
 // Agenda, fetch intervals, deterministic ordering, occurrence IDs, compact clock/countdown,
-// remaining vs elapsed in-progress timers, time-only icon anchoring, day start minutes & DST,
+// remaining in-progress timers, time-only icon anchoring, day start minutes & DST,
 // dismissal pruning, nextUpdateDate scheduling, title capping, time ranges, day groups.
 import Foundation
 
@@ -235,71 +235,43 @@ struct CalendarTests {
                 for: meeting, now: start.addingTimeInterval(-1), calendar: calendar) == "1m",
             "partial minute before start rounds up to 1m")
 
-        // Remaining (count down): Now for first 5 min, then -25m .. -1m.
+        // Remaining (count down): -30m .. -1m.
         expect(
             MenuBarSummary.countdown(
-                for: meeting, now: start, inProgressMode: .remaining, calendar: calendar) == "Now",
-            "remaining mode at start reads Now")
+                for: meeting, now: start, calendar: calendar) == "-30m",
+            "remaining mode at start reads -30m")
         expect(
             MenuBarSummary.countdown(
-                for: meeting, now: start.addingTimeInterval(299), inProgressMode: .remaining,
-                calendar: calendar) == "Now",
-            "remaining mode stays Now during first 5 minutes")
+                for: meeting, now: start.addingTimeInterval(299),
+                calendar: calendar) == "-26m",
+            "remaining mode reads -26m just before five minutes")
         expect(
             MenuBarSummary.countdown(
-                for: meeting, now: start.addingTimeInterval(300.05), inProgressMode: .remaining,
+                for: meeting, now: start.addingTimeInterval(300.05),
                 calendar: calendar) == "-25m",
             "remaining mode at 5m+50ms reads -25m")
         expect(
             MenuBarSummary.countdown(
                 for: meeting, now: start.addingTimeInterval(5 * 60 + 45),
-                inProgressMode: .remaining, calendar: calendar) == "-25m",
+                calendar: calendar) == "-25m",
             "remaining mode stays aligned to minute boundaries")
         expect(
             MenuBarSummary.countdown(
                 for: meeting, now: start.addingTimeInterval(6 * 60 + 0.05),
-                inProgressMode: .remaining, calendar: calendar) == "-24m",
+                calendar: calendar) == "-24m",
             "remaining mode steps down to -24m at 6m+50ms")
         expect(
             MenuBarSummary.countdown(
                 for: meeting, now: start.addingTimeInterval(29 * 60 + 0.05),
-                inProgressMode: .remaining, calendar: calendar) == "-1m",
+                calendar: calendar) == "-1m",
             "remaining mode final minute reads -1m")
 
-        // Elapsed (count up): Now for first minute, then +1m .. +29m.
-        expect(
-            MenuBarSummary.countdown(
-                for: meeting, now: start.addingTimeInterval(59), inProgressMode: .elapsed,
-                calendar: calendar) == "Now",
-            "elapsed mode reads Now during the first minute")
-        expect(
-            MenuBarSummary.countdown(
-                for: meeting, now: start.addingTimeInterval(60.05), inProgressMode: .elapsed,
-                calendar: calendar) == "+1m",
-            "elapsed mode reads +1m after one minute")
-        expect(
-            MenuBarSummary.countdown(
-                for: meeting, now: start.addingTimeInterval(25 * 60 + 0.05),
-                inProgressMode: .elapsed, calendar: calendar) == "+25m",
-            "elapsed mode reads +25m at 25 minutes in")
-
-        // Long 2-hour block uses compact fuzzy hours in both remaining and elapsed modes.
         let twoHour = event(id: "block", starting: start, minutes: 120)
         expect(
             MenuBarSummary.countdown(
-                for: twoHour, now: start.addingTimeInterval(30 * 60), inProgressMode: .remaining,
+                for: twoHour, now: start.addingTimeInterval(30 * 60),
                 calendar: calendar) == "-1.5h",
             "long block remaining reads -1.5h")
-        expect(
-            MenuBarSummary.countdown(
-                for: twoHour, now: start.addingTimeInterval(60 * 60 + 0.05),
-                inProgressMode: .elapsed, calendar: calendar) == "+1h",
-            "long block elapsed at 60m reads +1h")
-        expect(
-            MenuBarSummary.countdown(
-                for: twoHour, now: start.addingTimeInterval(75 * 60 + 0.05),
-                inProgressMode: .elapsed, calendar: calendar) == "+1.5h",
-            "long block elapsed at 75m reads +1.5h")
     }
 
     static func menuBarDisplayAndAnchoring() {
@@ -312,63 +284,74 @@ struct CalendarTests {
             for: standup, now: start.addingTimeInterval(-90 * 60), showTitles: true,
             calendar: calendar)
         expect(
-            distantTitled == MenuBarDisplay(text: "Standup · 10a", showsIcon: false),
+            distantTitled == MenuBarDisplay(text: "Standup · 10a", badge: nil),
             "titled distant display uses compact clock without icon")
 
         let soonTitled = MenuBarSummary.menuBarDisplay(
             for: standup, now: start.addingTimeInterval(-49 * 60), showTitles: true,
             calendar: calendar)
         expect(
-            soonTitled == MenuBarDisplay(text: "Standup · 49m", showsIcon: false),
+            soonTitled == MenuBarDisplay(text: "Standup · 49m", badge: nil),
             "titled upcoming display omits 'in' and icon")
 
         let inProgressTitled = MenuBarSummary.menuBarDisplay(
             for: standup, now: start.addingTimeInterval(5 * 60 + 0.05), showTitles: true,
-            inProgressMode: .remaining, calendar: calendar)
+            calendar: calendar)
         expect(
-            inProgressTitled == MenuBarDisplay(text: "Standup · -25m", showsIcon: false),
+            inProgressTitled == MenuBarDisplay(text: "Standup · -25m", badge: nil),
             "titled in-progress countdown reads Standup · -25m")
 
-        // Titles OFF (time-only): calendar icon anchor + "10:00 AM" / "49m" / "Now" / "-25m" / "+25m".
+        // Titles OFF (time-only): badges follow the meeting phase.
         let distantTimeOnly = MenuBarSummary.menuBarDisplay(
             for: standup, now: start.addingTimeInterval(-90 * 60), showTitles: false,
             calendar: calendar)
         expect(
-            distantTimeOnly.showsIcon && normalizeSpace(distantTimeOnly.text) == "10:00 AM",
+            distantTimeOnly.badge == .at && normalizeSpace(distantTimeOnly.text) == "10:00 AM",
             "time-only distant display anchors with icon and '10:00 AM'")
 
         let afternoon = event(
             id: "pm", title: "", starting: start.addingTimeInterval(3 * 3600 + 45 * 60), minutes: 30)
         let pmDisplay = MenuBarSummary.menuBarDisplay(
             for: afternoon, now: start, showTitles: true, calendar: calendar)
-        expect(pmDisplay.showsIcon && normalizeSpace(pmDisplay.text) == "1:45 PM",
+        expect(pmDisplay.badge == .at && normalizeSpace(pmDisplay.text) == "1:45 PM",
             "blank title uses the full afternoon clock")
         expect(
             MenuBarSummary.menuBarDisplay(
                 for: afternoon, now: start, showTitles: false, calendar: cal24
-            ) == MenuBarDisplay(text: "13:45", showsIcon: true),
+            ) == MenuBarDisplay(text: "13:45", badge: .at),
             "time-only display respects the 24-hour clock")
 
         let soonTimeOnly = MenuBarSummary.menuBarDisplay(
             for: standup, now: start.addingTimeInterval(-49 * 60), showTitles: false,
             calendar: calendar)
         expect(
-            soonTimeOnly == MenuBarDisplay(text: "49m", showsIcon: true),
+            soonTimeOnly == MenuBarDisplay(text: "49m", badge: .upcoming),
             "time-only upcoming display anchors with icon and '49m'")
+
+        expect(
+            MenuBarSummary.menuBarDisplay(
+                for: standup, now: start.addingTimeInterval(-59 * 60), showTitles: false,
+                calendar: calendar) == MenuBarDisplay(text: "59m", badge: .upcoming),
+            "badge changes to in at the countdown boundary")
+        expect(
+            MenuBarSummary.menuBarDisplay(
+                for: standup, now: start, showTitles: false, calendar: calendar)
+                == MenuBarDisplay(text: "-30m", badge: .playing),
+            "play badge and remaining time appear exactly at start")
 
         let inProgressTimeOnly = MenuBarSummary.menuBarDisplay(
             for: standup, now: start.addingTimeInterval(25 * 60 + 0.05), showTitles: false,
-            inProgressMode: .elapsed, calendar: calendar)
+            calendar: calendar)
         expect(
-            inProgressTimeOnly == MenuBarDisplay(text: "+25m", showsIcon: true),
-            "time-only elapsed display anchors with icon and '+25m'")
+            inProgressTimeOnly == MenuBarDisplay(text: "-5m", badge: .playing),
+            "time-only display shows play and -5m")
 
         // Blank title with showTitles ON falls back to anchored time-only display.
         let blankDisplay = MenuBarSummary.menuBarDisplay(
             for: blank, now: start.addingTimeInterval(-49 * 60), showTitles: true,
             calendar: calendar)
         expect(
-            blankDisplay == MenuBarDisplay(text: "49m", showsIcon: true),
+            blankDisplay == MenuBarDisplay(text: "49m", badge: .upcoming),
             "blank title falls back to anchored time-only display")
 
         // Title cap is 18 characters.
@@ -531,54 +514,25 @@ struct CalendarTests {
                 == date(year: 2026, month: 8, day: 23, hour: 9, minute: 12),
             "within 59m, wakes at the exact next minute boundary")
 
-        // In progress (.remaining): sleeps 5 minutes through Now, then steps per minute.
+        // Countdown starts immediately.
         expect(
             MenuBarSummary.nextUpdateDate(
                 from: [standup],
                 now: date(year: 2026, month: 8, day: 23, hour: 10, minute: 0)
                     .addingTimeInterval(0.05),
-                dayStartMinutes: 360, inProgressMode: .remaining, calendar: calendar)
-                == date(year: 2026, month: 8, day: 23, hour: 10, minute: 5),
-            "remaining mode sleeps straight through the 5-minute Now phase")
+                dayStartMinutes: 360, calendar: calendar)
+                == date(year: 2026, month: 8, day: 23, hour: 10, minute: 1),
+            "countdown wakes after the first minute")
         expect(
             MenuBarSummary.nextUpdateDate(
                 from: [standup],
                 now: date(year: 2026, month: 8, day: 23, hour: 10, minute: 5)
                     .addingTimeInterval(0.05),
-                dayStartMinutes: 360, inProgressMode: .remaining, calendar: calendar)
+                dayStartMinutes: 360, calendar: calendar)
                 == date(year: 2026, month: 8, day: 23, hour: 10, minute: 6),
             "remaining mode wakes on the next minute toward end")
 
-        // In progress (.elapsed): wakes at +1m, then +2m, and at half-hour marks after +1h.
-        expect(
-            MenuBarSummary.nextUpdateDate(
-                from: [standup],
-                now: date(year: 2026, month: 8, day: 23, hour: 10, minute: 0)
-                    .addingTimeInterval(0.05),
-                dayStartMinutes: 360, inProgressMode: .elapsed, calendar: calendar)
-                == date(year: 2026, month: 8, day: 23, hour: 10, minute: 1),
-            "elapsed mode wakes at +1m after start")
-        expect(
-            MenuBarSummary.nextUpdateDate(
-                from: [standup],
-                now: date(year: 2026, month: 8, day: 23, hour: 10, minute: 1)
-                    .addingTimeInterval(0.05),
-                dayStartMinutes: 360, inProgressMode: .elapsed, calendar: calendar)
-                == date(year: 2026, month: 8, day: 23, hour: 10, minute: 2),
-            "elapsed mode wakes at +2m")
-
-        let twoHour = event(
-            id: "two", starting: date(year: 2026, month: 8, day: 23, hour: 10), minutes: 120)
-        expect(
-            MenuBarSummary.nextUpdateDate(
-                from: [twoHour],
-                now: date(year: 2026, month: 8, day: 23, hour: 11, minute: 0)
-                    .addingTimeInterval(0.05),
-                dayStartMinutes: 360, inProgressMode: .elapsed, calendar: calendar)
-                == date(year: 2026, month: 8, day: 23, hour: 11, minute: 15),
-            "elapsed mode >= 1h wakes at the +1.5h boundary (11:15 AM)")
-
-        // Overlapping short meeting starting/ending during another meeting's Now phase still wakes.
+        // Overlapping short meeting starting/ending during another meeting still wakes.
         let meetingA = event(
             id: "a", starting: date(year: 2026, month: 8, day: 23, hour: 10, minute: 0), minutes: 30)
         let meetingB = event(
@@ -588,17 +542,17 @@ struct CalendarTests {
                 from: [meetingA, meetingB],
                 now: date(year: 2026, month: 8, day: 23, hour: 10, minute: 0)
                     .addingTimeInterval(0.05),
-                dayStartMinutes: 360, inProgressMode: .remaining, calendar: calendar)
+                dayStartMinutes: 360, calendar: calendar)
                 == date(year: 2026, month: 8, day: 23, hour: 10, minute: 1),
-            "wakes for an overlapping meeting's start during another meeting's Now phase")
+            "wakes for an overlapping meeting's start during another meeting")
         expect(
             MenuBarSummary.nextUpdateDate(
                 from: [meetingA, meetingB],
-                now: date(year: 2026, month: 8, day: 23, hour: 10, minute: 1)
+                now: date(year: 2026, month: 8, day: 23, hour: 10, minute: 3)
                     .addingTimeInterval(0.05),
-                dayStartMinutes: 360, inProgressMode: .remaining, calendar: calendar)
+                dayStartMinutes: 360, calendar: calendar)
                 == date(year: 2026, month: 8, day: 23, hour: 10, minute: 4),
-            "wakes for an overlapping meeting's end during another meeting's Now phase")
+            "wakes for an overlapping meeting's end during another meeting")
 
         // Tomorrow 00:15 event wakes at 23:45 (before midnight).
         let afterMidnightEvent = event(

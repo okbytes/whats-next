@@ -83,19 +83,6 @@ struct SettingsView: View {
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
 
-                        Divider().padding(.horizontal, 12)
-
-                        HStack {
-                            Text("Count up in progress")
-                            Spacer()
-                            Toggle("Count up in progress", isOn: countUpBinding)
-                                .labelsHidden()
-                                .toggleStyle(.switch)
-                                .controlSize(.small)
-                        }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 9)
-
                         if model.hasDismissedEvents {
                             Divider().padding(.horizontal, 12)
                             HStack {
@@ -233,13 +220,6 @@ struct SettingsView: View {
         let chromeHeight = rootHeight - calendarsViewportHeight
         guard chromeHeight > 0 else { return }
         onNaturalHeightChange?(chromeHeight + calendarsContentHeight)
-    }
-
-    private var countUpBinding: Binding<Bool> {
-        Binding(
-            get: { model.inProgressMode == .elapsed },
-            set: { model.inProgressMode = $0 ? .elapsed : .remaining }
-        )
     }
 
     private var dayStartBinding: Binding<Date> {

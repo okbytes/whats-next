@@ -1,29 +1,14 @@
 import Foundation
 
-enum InProgressMode: Int, CaseIterable, Identifiable, Sendable {
-    case remaining = 0
-    case elapsed = 1
-
-    var id: Int { rawValue }
-
-    var title: String {
-        switch self {
-        case .remaining: "Count down (-25m)"
-        case .elapsed: "Count up (+25m)"
-        }
-    }
-}
-
 struct MenuBarDisplay: Equatable, Sendable {
     let text: String
-    let showsIcon: Bool
+    enum Badge: Sendable { case at, upcoming, playing }
+    let badge: Badge?
 }
 
 enum MenuBarSummary {
     static let titleCap = 18
     static let nextDayGrace: TimeInterval = 30 * 60
-    static let nowWindow: TimeInterval = 5 * 60
-    static let elapsedNowWindow: TimeInterval = 60
     /// Switch from compact clock (`10a`) to minute countdown (`59m`..`1m`) once <= 59 min away.
     static let minuteCountdownThreshold: TimeInterval = 59 * 60
     static let defaultDayStartMinutes = 6 * 60
@@ -103,7 +88,6 @@ enum MenuBarSummary {
         from events: [MeetingEvent],
         now: Date,
         dayStartMinutes: Int = defaultDayStartMinutes,
-        inProgressMode: InProgressMode = .remaining,
         dismissed: Set<MeetingEvent.ID> = [],
         calendar: Calendar = .current
     ) -> Date? {
@@ -125,7 +109,7 @@ enum MenuBarSummary {
             calendar: calendar)
         {
             if let transition = nextCountdownTransition(
-                for: current, now: now, inProgressMode: inProgressMode)
+                for: current, now: now)
             {
                 candidates.append(transition)
             }
@@ -199,37 +183,36 @@ enum MenuBarSummary {
         return title.prefix(max(1, cap - 1)).trimmingCharacters(in: .whitespaces) + "…"
     }
 
-    /// Menu bar display payload:
-    /// - With a visible title: `Standup · 10a`, `Standup · 49m`, `Standup · Now`, `Standup · -25m` / `+25m`
-    /// - Time-only (anchored with a calendar glyph): `10:00 AM`, `49m`, `Now`, `-25m` / `+25m`
     static func menuBarDisplay(
         for event: MeetingEvent,
         now: Date,
         showTitles: Bool,
-        inProgressMode: InProgressMode = .remaining,
         calendar: Calendar = .current
     ) -> MenuBarDisplay {
         if let visible = visibleTitle(for: event.title, showTitles: showTitles) {
             let timing = countdown(
-                for: event, now: now, inProgressMode: inProgressMode,
+                for: event, now: now,
                 calendar: calendar)
-            return MenuBarDisplay(text: "\(title(visible)) · \(timing)", showsIcon: false)
+            return MenuBarDisplay(text: "\(title(visible)) · \(timing)", badge: nil)
         }
         let timing = countdown(
-            for: event, now: now, inProgressMode: inProgressMode, useFullClock: true,
+            for: event, now: now, useFullClock: true,
             calendar: calendar)
-        return MenuBarDisplay(text: timing, showsIcon: true)
+        let badge: MenuBarDisplay.Badge
+        if now >= event.start {
+            badge = .playing
+        } else {
+            badge = event.start.timeIntervalSince(now) > minuteCountdownThreshold ? .at : .upcoming
+        }
+        return MenuBarDisplay(text: timing, badge: badge)
     }
 
     /// Compact timing string:
     /// - Upcoming > 59m: full clock for time-only labels, compact clock with titles
     /// - Upcoming <= 59m: `59m`..`1m`
-    /// - In progress (`.remaining`): `Now` for first 5 min, then `-25m` (or `-1.5h` when > 1 hr left)
-    /// - In progress (`.elapsed`): `Now` for first minute, then `+1m`..`+59m` (or `+1h`, `+1.5h` >= 1 hr)
     static func countdown(
         for event: MeetingEvent,
         now: Date,
-        inProgressMode: InProgressMode = .remaining,
         useFullClock: Bool = false,
         calendar: Calendar = .current
     ) -> String {
@@ -244,21 +227,7 @@ enum MenuBarSummary {
             return "\(minutes)m"
         }
 
-        guard now < event.end else { return "Now" }
-
-        switch inProgressMode {
-        case .remaining:
-            if now < event.start.addingTimeInterval(nowWindow) {
-                return "Now"
-            }
-            return "-\(compactRemainingDuration(event.end.timeIntervalSince(now)))"
-        case .elapsed:
-            let elapsed = now.timeIntervalSince(event.start)
-            if elapsed < elapsedNowWindow {
-                return "Now"
-            }
-            return "+\(compactElapsedDuration(elapsed))"
-        }
+        return "-\(compactRemainingDuration(event.end.timeIntervalSince(now)))"
     }
 
     /// Compact clock time: `10a`, `10:30a`, `2p`, `12p` in 12-hour locales; `10:00`, `14:30` in 24-hour.
@@ -316,22 +285,13 @@ enum MenuBarSummary {
         return formatHalfHours(halfHours)
     }
 
-    private static func compactElapsedDuration(_ elapsed: TimeInterval) -> String {
-        if elapsed < 60 * 60 {
-            let minutes = max(1, Int((elapsed / 60).rounded(.down)))
-            return "\(minutes)m"
-        }
-        let halfHours = max(2, Int((elapsed / 1800 + 0.5).rounded(.down)))
-        return formatHalfHours(halfHours)
-    }
-
     private static func formatHalfHours(_ halfHours: Int) -> String {
         let (hours, half) = halfHours.quotientAndRemainder(dividingBy: 2)
         return half == 0 ? "\(hours)h" : "\(hours).5h"
     }
 
     private static func nextCountdownTransition(
-        for event: MeetingEvent, now: Date, inProgressMode: InProgressMode
+        for event: MeetingEvent, now: Date
     ) -> Date? {
         if now < event.start {
             let delta = event.start.timeIntervalSince(now)
@@ -344,38 +304,18 @@ enum MenuBarSummary {
 
         guard now < event.end else { return nil }
 
-        switch inProgressMode {
-        case .remaining:
-            let nowEnd = min(event.start.addingTimeInterval(nowWindow), event.end)
-            if now < nowEnd {
-                return nowEnd
+        let remaining = event.end.timeIntervalSince(now)
+        if remaining > 60 * 60 {
+            let halfHours = max(2, Int(ceil(remaining / 1800 - 0.5)))
+            if halfHours > 2 {
+                return event.end.addingTimeInterval(-(Double(halfHours) - 0.5) * 1800)
             }
-            let remaining = event.end.timeIntervalSince(now)
-            if remaining > 60 * 60 {
-                let halfHours = max(2, Int(ceil(remaining / 1800 - 0.5)))
-                if halfHours > 2 {
-                    return event.end.addingTimeInterval(-(Double(halfHours) - 0.5) * 1800)
-                }
-                return event.end.addingTimeInterval(-59 * 60)
-            }
-            let minutes = max(1, Int((remaining / 60).rounded(.up)))
-            if minutes == 60 {
-                return event.end.addingTimeInterval(-59 * 60)
-            }
-            return event.end.addingTimeInterval(-TimeInterval((minutes - 1) * 60))
-
-        case .elapsed:
-            let elapsed = now.timeIntervalSince(event.start)
-            if elapsed < elapsedNowWindow {
-                return min(event.start.addingTimeInterval(elapsedNowWindow), event.end)
-            }
-            if elapsed < 60 * 60 {
-                let minutes = max(1, Int((elapsed / 60).rounded(.down)))
-                return min(event.start.addingTimeInterval(TimeInterval((minutes + 1) * 60)), event.end)
-            }
-            let halfHours = max(2, Int((elapsed / 1800 + 0.5).rounded(.down)))
-            return min(
-                event.start.addingTimeInterval((Double(halfHours) + 0.5) * 1800), event.end)
+            return event.end.addingTimeInterval(-59 * 60)
         }
+        let minutes = max(1, Int((remaining / 60).rounded(.up)))
+        if minutes == 60 {
+            return event.end.addingTimeInterval(-59 * 60)
+        }
+        return event.end.addingTimeInterval(-TimeInterval((minutes - 1) * 60))
     }
 }
