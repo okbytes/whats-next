@@ -36,7 +36,7 @@ open WhatsNext.xcodeproj
 
 ### Signed & notarized releases
 
-Release builds sign with `Developer ID Application`, secure timestamp, and Hardened Runtime (with `com.apple.security.personal-information.calendars` so TCC prompts work on fresh Macs):
+Release builds sign with `Developer ID Application`, secure timestamp, and Hardened Runtime (with `com.apple.security.personal-information.calendars` so TCC prompts work on fresh Macs), and notarize using an App Store Connect Team API key configured in `~/.config/apple-notary/config` (`NOTARY_KEY_ID`, `NOTARY_ISSUER`, plus `AuthKey_<KEY_ID>.p8`, or via `NOTARY_KEY` / `NOTARY_KEY_ID` / `NOTARY_ISSUER`):
 
 ```sh
 # Build, verify signature/entitlements, notarize, staple, re-verify zip, tag & publish to GitHub Releases
