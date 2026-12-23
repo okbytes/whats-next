@@ -12,13 +12,19 @@ settings:
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_VERSION: "6.0"
     ARCHS: arm64
-    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: P4RDBS9676
+    CODE_SIGN_STYLE: Manual
+    # Stable team signing keeps macOS TCC Calendar grants intact across rebuilds.
+    CODE_SIGN_IDENTITY: "Apple Development"
     SWIFT_STRICT_CONCURRENCY: complete
     WHATS_NEXT_BUNDLE_IDENTIFIER: com.okbytes.whats-next
   configs:
     Debug:
       WHATS_NEXT_BUNDLE_IDENTIFIER: com.okbytes.whats-next.dev
     Release:
+      # Notarization requires Developer ID signing, a secure timestamp, and Hardened Runtime.
+      CODE_SIGN_IDENTITY: "Developer ID Application"
+      OTHER_CODE_SIGN_FLAGS: "--timestamp"
       ENABLE_HARDENED_RUNTIME: YES
       DEPLOYMENT_POSTPROCESSING: YES
       STRIP_INSTALLED_PRODUCT: YES
@@ -37,6 +43,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: "$(WHATS_NEXT_BUNDLE_IDENTIFIER)"
         INFOPLIST_FILE: WhatsNext/Info.plist
         CODE_SIGN_ENTITLEMENTS: WhatsNext/WhatsNext.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         COMBINE_HIDPI_IMAGES: YES
       configs:
         Debug:

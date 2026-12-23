@@ -6,21 +6,28 @@ struct CalendarMenuBarLabel: View {
 
     var body: some View {
         if let meeting = model.menuBarEvent {
-            HStack(spacing: 4) {
-                if model.store.enabledCalendarCount > 1, let color = meeting.calendarColor {
-                    Image(nsImage: color.menuBarDot).accessibilityHidden(true)
+            let display = MenuBarSummary.menuBarDisplay(
+                for: meeting,
+                now: model.clock.now,
+                showTitles: model.showTitles,
+                inProgressMode: model.inProgressMode)
+            if display.showsIcon {
+                HStack(spacing: 4) {
+                    Image(systemName: "calendar")
+                        .accessibilityHidden(true)
+                    Text(display.text)
+                        .monospacedDigit()
                 }
-                let text = MenuBarSummary.label(
-                    for: meeting,
-                    now: model.clock.now,
-                    titleMode: model.eventTitleMode)
-                Text(text)
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("What's Next: \(display.text)")
+            } else {
+                Text(display.text)
                     .monospacedDigit()
-                    .accessibilityLabel("What's Next: \(text)")
+                    .accessibilityLabel("What's Next: \(display.text)")
             }
         } else {
             Image(systemName: "calendar")
-                .accessibilityLabel("What's Next: no upcoming event")
+                .accessibilityLabel("What's Next: calendar access needed")
         }
     }
 }
@@ -44,9 +51,11 @@ struct CalendarMenuBarMenu: View {
                     }
                 }
             } else {
-                if model.menuBarEvent != nil || model.hasDismissedEvents {
+                let currentEvent = model.menuBarEvent
+                let hasDismissed = model.hasDismissedEvents
+                if currentEvent != nil || hasDismissed {
                     Section {
-                        if let meeting = model.menuBarEvent {
+                        if let meeting = currentEvent {
                             Button(
                                 "Dismiss \(MenuBarSummary.clock(meeting.start))",
                                 systemImage: "xmark.circle"
@@ -54,7 +63,7 @@ struct CalendarMenuBarMenu: View {
                                 model.dismiss(meeting)
                             }
                         }
-                        if model.hasDismissedEvents {
+                        if hasDismissed {
                             Button("Restore Dismissed", systemImage: "arrow.uturn.backward") {
                                 model.restoreDismissed()
                             }
@@ -70,7 +79,7 @@ struct CalendarMenuBarMenu: View {
                 }
                 .keyboardShortcut(",")
 
-                Button("Quit What's Next", systemImage: "power") {
+                Button("Quit", systemImage: "power") {
                     NSApp.terminate(nil)
                 }
                 .keyboardShortcut("q")
@@ -84,7 +93,7 @@ private struct MenuBarAgenda: View {
     var body: some View {
         let model = AppModel.shared
         let now = model.clock.now
-        let titleMode = model.eventTitleMode
+        let showTitles = model.showTitles
         let groups = model.menuBarAgenda
 
         if groups.isEmpty {
@@ -99,7 +108,7 @@ private struct MenuBarAgenda: View {
                             model.openInCalendar(meeting)
                         } label: {
                             Label {
-                                Text(Self.rowText(for: meeting, titleMode: titleMode))
+                                Text(Self.rowText(for: meeting, showTitles: showTitles))
                                     .monospacedDigit()
                             } icon: {
                                 CalendarSymbol(
@@ -113,9 +122,10 @@ private struct MenuBarAgenda: View {
         }
     }
 
-    private static func rowText(for meeting: MeetingEvent, titleMode: EventTitleMode) -> String {
+    private static func rowText(for meeting: MeetingEvent, showTitles: Bool) -> String {
         let range = MenuBarSummary.timeRange(start: meeting.start, end: meeting.end)
-        guard let title = titleMode.visibleTitle(for: meeting.title) else {
+        guard let title = MenuBarSummary.visibleTitle(for: meeting.title, showTitles: showTitles)
+        else {
             return range
         }
         return "\(range)  \(title)"
@@ -137,17 +147,6 @@ private struct CalendarSymbol: View {
 
 extension MeetingEvent.CalendarColor {
     fileprivate var nsColor: NSColor { NSColor(srgbRed: red, green: green, blue: blue, alpha: 1) }
-
-    fileprivate var menuBarDot: NSImage {
-        let size = NSSize(width: 7, height: 7)
-        let image = NSImage(size: size, flipped: false) { rect in
-            nsColor.setFill()
-            NSBezierPath(ovalIn: rect).fill()
-            return true
-        }
-        image.isTemplate = false
-        return image
-    }
 
     fileprivate func menuSymbol(_ name: String) -> NSImage? {
         let configuration = NSImage.SymbolConfiguration(

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Generate project (if needed), build What's Next Dev, and install into ~/Applications.
+# Generate the Xcode project, build a team-signed What's Next Dev, verify it, and install into ~/Applications.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -9,19 +9,31 @@ APP_NAME="What's Next Dev.app"
 DEST="$HOME/Applications/$APP_NAME"
 BUNDLE_ID="com.okbytes.whats-next.dev"
 
-if [ ! -d "WhatsNext.xcodeproj" ]; then
-    command -v xcodegen >/dev/null || {
-        echo "✗ xcodegen not found (brew install xcodegen)" >&2
-        exit 1
-    }
-    echo "▸ Generating WhatsNext.xcodeproj…"
-    xcodegen generate
-fi
+fail() {
+    echo "✗ $1" >&2
+    exit 1
+}
+
+command -v xcodegen >/dev/null || fail "xcodegen not found (brew install xcodegen)"
+security find-identity -p codesigning -v | grep -q '"Apple Development' ||
+    fail "No Apple Development certificate — sign in to Xcode (Settings ▸ Accounts)."
+
+echo "▸ Generating WhatsNext.xcodeproj…"
+xcodegen generate >/dev/null
 
 echo "▸ Building ${APP_NAME}…"
 xcodebuild -project WhatsNext.xcodeproj -scheme WhatsNext -configuration Debug \
     -derivedDataPath "$DERIVED" -destination platform=macOS \
     build -quiet
+
+BUILT_APP="$DERIVED/Build/Products/Debug/$APP_NAME"
+codesign --verify --deep --strict "$BUILT_APP" || fail "Built app failed signature verification."
+
+mkdir -p "$HOME/Applications"
+STAGING="$(mktemp -d "$HOME/Applications/.whats-next-dev.XXXXXX")"
+trap 'rm -rf "$STAGING"' EXIT
+ditto "$BUILT_APP" "$STAGING/$APP_NAME"
+codesign --verify --deep --strict "$STAGING/$APP_NAME" || fail "Staged app failed signature verification."
 
 if pgrep -qf "$DEST/Contents/MacOS/"; then
     echo "▸ Quitting running copy…"
@@ -34,8 +46,7 @@ if pgrep -qf "$DEST/Contents/MacOS/"; then
 fi
 
 echo "▸ Installing ${DEST}"
-mkdir -p "$HOME/Applications"
 rm -rf "$DEST"
-ditto "$DERIVED/Build/Products/Debug/$APP_NAME" "$DEST"
+mv "$STAGING/$APP_NAME" "$DEST"
 open "$DEST"
-echo "✓ ${APP_NAME} is running"
+echo "✓ ${APP_NAME} ($(git rev-parse --short HEAD 2>/dev/null || echo local)) is running"

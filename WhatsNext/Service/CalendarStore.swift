@@ -1,5 +1,6 @@
 import AppKit
 import EventKit
+import os
 
 enum CalendarAccess: Sendable {
     case notDetermined
@@ -14,7 +15,8 @@ final class CalendarStore {
     private(set) var calendars: [MeetingCalendar] = []
     private(set) var access: CalendarAccess = CalendarStore.currentAccess()
 
-    @ObservationIgnored var onWake: (@MainActor () -> Void)?
+    @ObservationIgnored var onEventsChanged: (@MainActor () -> Void)?
+    @ObservationIgnored var onAccessChanged: (@MainActor (CalendarAccess) -> Void)?
 
     private let defaults = UserDefaults.standard
     private let hiddenKey = "hiddenMeetingCalendars"
@@ -22,18 +24,16 @@ final class CalendarStore {
 
     @ObservationIgnored private var eventStore: EKEventStore?
     @ObservationIgnored private var changeObserver: (any NSObjectProtocol)?
-    @ObservationIgnored private var wakeObserver: (any NSObjectProtocol)?
-    @ObservationIgnored private var lastReloadAt: Date?
+    @ObservationIgnored private let debounceLock = OSAllocatedUnfairLock<Task<Void, Never>?>(
+        initialState: nil)
+    @ObservationIgnored private var fetchedDayStart: Date?
+    @ObservationIgnored private var fetchedTimeZone: TimeZone?
 
-    private static let staleAfter: TimeInterval = 10 * 60
-    private static let fetchDays = 2
+    /// Coalesces rapid `.EKEventStoreChanged` bursts during CalDAV/ICS syncs into one reload.
+    private static let changeDebounce: Duration = .milliseconds(300)
 
     init() {
         hiddenCalendarIDs = Set(defaults.stringArray(forKey: hiddenKey) ?? [])
-    }
-
-    var enabledCalendarCount: Int {
-        calendars.filter { !hiddenCalendarIDs.contains($0.id) }.count
     }
 
     // MARK: - Access
@@ -67,51 +67,68 @@ final class CalendarStore {
             resetEventStore()
             reload()
         } else {
-            events = []
-            calendars = []
+            resetEventStore()
+            clearSnapshot()
         }
+        onAccessChanged?(current)
     }
 
     func requestAccess() async -> Bool {
         let granted = await Self.requestFullAccess()
-        access = Self.currentAccess()
-        guard granted else { return false }
-        resetEventStore()
-        reload()
-        return true
+        let current = Self.currentAccess()
+        let changed = current != access
+        access = current
+        if granted && current == .granted {
+            resetEventStore()
+            reload()
+        } else if current != .granted {
+            resetEventStore()
+            clearSnapshot()
+        }
+        if changed {
+            onAccessChanged?(current)
+        }
+        return granted && current == .granted
     }
 
     // MARK: - Lifecycle
 
     func start() {
-        observeWake()
         access = Self.currentAccess()
         guard access == .granted else { return }
-        Task { reload() }
+        // Deferred so EventKit XPC warm-up does not block launch.
+        Task { [weak self] in self?.reload() }
     }
 
-    func reloadIfStale(now: Date) {
-        if Self.currentAccess() != access {
-            refreshAccess()
-            return
-        }
+    func stop() {
+        cancelDebouncedReload()
+        resetEventStore()
+    }
+
+    /// Reloads only when the calendar day or system time zone changed since the last fetch.
+    func reloadIfDayOrZoneChanged(now: Date = Date()) {
         guard access == .granted else { return }
-        guard let lastReloadAt else {
-            reload()
-            return
-        }
-        let aged = now.timeIntervalSince(lastReloadAt) >= Self.staleAfter
-        let rolled = !Calendar.current.isDate(lastReloadAt, inSameDayAs: now)
-        guard aged || rolled else { return }
-        reload()
+        let calendar = Calendar.current
+        let todayStart = calendar.startOfDay(for: now)
+        let currentZone = calendar.timeZone
+        guard fetchedDayStart != todayStart || fetchedTimeZone != currentZone else { return }
+        reload(now: now)
     }
 
-    func reload() {
-        lastReloadAt = Date()
-        access = Self.currentAccess()
+    func reload(now: Date = Date()) {
+        cancelDebouncedReload()
+
+        let current = Self.currentAccess()
+        if current != access {
+            access = current
+            if current != .granted {
+                resetEventStore()
+                clearSnapshot()
+            }
+            onAccessChanged?(current)
+        }
         guard access == .granted else {
-            events = []
-            calendars = []
+            clearSnapshot()
             return
         }
 
@@ -120,32 +137,49 @@ final class CalendarStore {
         observeStoreChanges(store)
 
         let sources = store.calendars(for: .event)
-        calendars =
+        var colorsByCalendarID: [String: MeetingEvent.CalendarColor] = [:]
+        colorsByCalendarID.reserveCapacity(sources.count)
+
+        let nextCalendars =
             sources
-            .map {
-                MeetingCalendar(
-                    id: $0.calendarIdentifier,
-                    title: $0.title,
-                    accountName: $0.source.title,
-                    color: Self.color(of: $0))
+            .map { source in
+                let color = Self.color(of: source)
+                if let color {
+                    colorsByCalendarID[source.calendarIdentifier] = color
+                }
+                return MeetingCalendar(
+                    id: source.calendarIdentifier,
+                    title: source.title,
+                    accountName: source.source.title,
+                    color: color)
             }
-            .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+            .sorted {
+                let order = $0.title.localizedCaseInsensitiveCompare($1.title)
+                return order == .orderedSame ? $0.id < $1.id : order == .orderedAscending
+            }
+        if nextCalendars != calendars {
+            calendars = nextCalendars
+        }
+
+        let calendar = Calendar.current
+        fetchedDayStart = calendar.startOfDay(for: now)
+        fetchedTimeZone = calendar.timeZone
 
         let selected = sources.filter { !hiddenCalendarIDs.contains($0.calendarIdentifier) }
-        let now = Date()
-        let startOfToday = Calendar.current.startOfDay(for: now)
         guard !selected.isEmpty,
-            let endBase = Calendar.current.date(byAdding: .day, value: Self.fetchDays, to: startOfToday)
+            let interval = MenuBarSummary.fetchInterval(from: now, calendar: calendar)
         else {
-            events = []
+            publish([])
             return
         }
-        let end = endBase.addingTimeInterval(MenuBarSummary.nextDayGrace)
-        let predicate = store.predicateForEvents(withStart: startOfToday, end: end, calendars: selected)
-        let next = store.events(matching: predicate).compactMap(Self.meeting(from:))
-        if next != events {
-            events = next
-        }
+
+        let predicate = store.predicateForEvents(
+            withStart: interval.start, end: interval.end, calendars: selected)
+        let next = MenuBarSummary.sorted(
+            store.events(matching: predicate).compactMap {
+                Self.meeting(from: $0, colorsByCalendarID: colorsByCalendarID)
+            })
+        publish(next)
     }
 
     // MARK: - Per-calendar toggles
@@ -166,6 +200,19 @@ final class CalendarStore {
 
     // MARK: - Private
 
+    private func publish(_ next: [MeetingEvent]) {
+        guard next != events else { return }
+        events = next
+        onEventsChanged?()
+    }
+
+    private func clearSnapshot() {
+        fetchedDayStart = nil
+        fetchedTimeZone = nil
+        if !calendars.isEmpty { calendars = [] }
+        publish([])
+    }
+
     private func resetEventStore() {
         if let changeObserver {
             NotificationCenter.default.removeObserver(changeObserver)
@@ -179,44 +226,61 @@ final class CalendarStore {
         changeObserver = NotificationCenter.default.addObserver(
             forName: .EKEventStoreChanged, object: store, queue: .main
         ) { [weak self] _ in
-            Task { @MainActor in self?.reload() }
+            Task { @MainActor in self?.scheduleDebouncedReload() }
         }
     }
 
-    private func observeWake() {
-        guard wakeObserver == nil else { return }
-        wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
-        ) { [weak self] _ in
-            Task { @MainActor in
-                self?.onWake?()
-                self?.reload()
+    private func scheduleDebouncedReload() {
+        cancelDebouncedReload()
+        let task = Task { [weak self] in
+            do {
+                try await Task.sleep(for: Self.changeDebounce)
+            } catch {
+                return
             }
+            guard !Task.isCancelled, let self else { return }
+            self.debounceLock.withLock { $0 = nil }
+            self.reload()
+        }
+        debounceLock.withLock { $0 = task }
+    }
+
+    private func cancelDebouncedReload() {
+        debounceLock.withLock {
+            $0?.cancel()
+            $0 = nil
         }
     }
 
-    private static func meeting(from event: EKEvent) -> MeetingEvent? {
+    deinit {
+        debounceLock.withLock {
+            $0?.cancel()
+            $0 = nil
+        }
+    }
+
+    private static func meeting(
+        from event: EKEvent,
+        colorsByCalendarID: [String: MeetingEvent.CalendarColor]
+    ) -> MeetingEvent? {
         guard event.status != .canceled,
             event.availability != .free,
             let start = event.startDate,
             let end = event.endDate,
+            end > start,
             let calendar = event.calendar
         else { return nil }
         let me = event.attendees?.first { $0.isCurrentUser }
         return MeetingEvent(
-            id: occurrenceID(of: event, start: start),
+            id: MeetingEvent.makeOccurrenceID(
+                eventID: event.eventIdentifier ?? event.calendarItemIdentifier, start: start),
             title: event.title ?? "",
             start: start,
             end: end,
             isAllDay: event.isAllDay,
             isDeclined: me?.participantStatus == .declined,
-            calendarColor: color(of: calendar),
+            calendarColor: colorsByCalendarID[calendar.calendarIdentifier],
             calendarItemID: event.calendarItemIdentifier)
-    }
-
-    private static func occurrenceID(of event: EKEvent, start: Date) -> MeetingEvent.ID {
-        (event.eventIdentifier ?? event.calendarItemIdentifier)
-            + "|\(start.timeIntervalSinceReferenceDate)"
     }
 
     private static func color(of calendar: EKCalendar) -> MeetingEvent.CalendarColor? {
