@@ -22,7 +22,7 @@ Built primarily for Brett's work Mac (published free/busy calendar) and personal
   - Title cap is `18` characters (`…`) with `·` separator.
   - With titles, `>= 60m` out: compact clock dropping `:00` on whole hours (`10a`, `10:30a`, `2p`; `14:00` in 24-hour locales).
   - `<= 59m` out: exact minutes (`59m`…`1m`).
-  - Time-only (or blank title) uses `at` for clock time, `hourglass` for upcoming minutes, and `play.fill` during meetings.
+  - Time-only (or blank title) uses `at` for clock time, `hourglass` for upcoming minutes, and `play.circle` during meetings.
   - Active meetings count down immediately with a narrow hyphen prefix (`-25m`, `-1.5h`).
 - **Dropdown menu:** Today's remaining events only (plus imminent 30-min cross-midnight grace), click opens `ical://ekevent/…` (series-level for recurring events), **Quit** (not "Quit What's Next").
 - **Settings window:** Fixed `400pt` width (not horizontally draggable), vertically resizable up to the exact height of all calendars (`contentMaxSize.height` clamped via `.onGeometryChange` so no dead space appears below the list), internally scrollable **Calendars** card, native `.stepperField` time picker for **Day starts at** (`dayStartMinutes`, default `6:00 AM`, no subtext), honest `SMAppService` **Launch at login** (handles `.requiresApproval` with Open Login Items + Cancel), version footer at bottom, window released on close.

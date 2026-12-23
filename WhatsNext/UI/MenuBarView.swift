@@ -31,7 +31,7 @@ struct CalendarMenuBarLabel: View {
         let symbol = switch badge {
         case .at: "at"
         case .upcoming: "hourglass"
-        case .playing: "play.fill"
+        case .playing: "play.circle"
         }
         let font = NSFont.monospacedDigitSystemFont(ofSize: 14, weight: .medium)
         let renderer = ImageRenderer(content:
