@@ -115,6 +115,19 @@ final class CalendarStore {
         reload(now: now)
     }
 
+    /// Asks EventKit to pull updates from remote calendar sources (CalDAV, iCloud, Exchange,
+    /// subscribed feeds) when macOS deems a sync necessary, and refreshes the local snapshot.
+    /// Remote updates arrive asynchronously via `.EKEventStoreChanged`.
+    func refreshSources(now: Date = Date()) {
+        refreshAccess()
+        guard access == .granted else { return }
+        let store = eventStore ?? EKEventStore()
+        eventStore = store
+        observeStoreChanges(store)
+        store.refreshSourcesIfNecessary()
+        reload(now: now)
+    }
+
     func reload(now: Date = Date()) {
         cancelDebouncedReload()
 

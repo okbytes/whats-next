@@ -82,19 +82,6 @@ struct SettingsView: View {
                         }
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
-
-                        if model.hasDismissedEvents {
-                            Divider().padding(.horizontal, 12)
-                            HStack {
-                                Text("Dismissed events")
-                                Spacer()
-                                Button("Restore Dismissed") {
-                                    model.restoreDismissed()
-                                }
-                            }
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 8)
-                        }
                     }
                 }
             }

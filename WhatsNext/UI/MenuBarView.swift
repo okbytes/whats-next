@@ -70,29 +70,16 @@ struct CalendarMenuBarMenu: View {
                     }
                 }
             } else {
-                let currentEvent = model.menuBarEvent
-                let hasDismissed = model.hasDismissedEvents
-                if currentEvent != nil || hasDismissed {
-                    Section {
-                        if let meeting = currentEvent {
-                            Button(
-                                "Dismiss \(MenuBarSummary.clock(meeting.start))",
-                                systemImage: "xmark.circle"
-                            ) {
-                                model.dismiss(meeting)
-                            }
-                        }
-                        if hasDismissed {
-                            Button("Restore Dismissed", systemImage: "arrow.uturn.backward") {
-                                model.restoreDismissed()
-                            }
-                        }
-                    }
-                }
                 MenuBarAgenda()
             }
 
             Section {
+                if access == .granted {
+                    Button("Reload Calendars", systemImage: "arrow.clockwise") {
+                        model.reloadCalendars()
+                    }
+                }
+
                 Button("Settings…", systemImage: "gearshape") {
                     model.showSettings()
                 }

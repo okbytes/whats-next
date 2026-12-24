@@ -51,44 +51,30 @@ enum MenuBarSummary {
         }
     }
 
-    /// Keeps only dismissals whose occurrences are still live in the agenda.
-    static func liveDismissed(
-        _ dismissed: Set<MeetingEvent.ID>,
-        in events: [MeetingEvent],
-        now: Date
-    ) -> Set<MeetingEvent.ID> {
-        guard !dismissed.isEmpty else { return [] }
-        let liveIDs = Set(agenda(from: events, now: now).map(\.id))
-        return dismissed.intersection(liveIDs)
-    }
-
-    /// Earliest undismissed event eligible for the menu bar right now.
+    /// Earliest event eligible for the menu bar right now.
     /// Before `dayStartMinutes`, only in-progress or imminent (<= 30 min) events appear.
     static func event(
         from events: [MeetingEvent],
         now: Date,
         dayStartMinutes: Int = defaultDayStartMinutes,
-        dismissed: Set<MeetingEvent.ID> = [],
         calendar: Calendar = .current
     ) -> MeetingEvent? {
         let dayStart = dayStartDate(for: now, minutes: dayStartMinutes, calendar: calendar)
         let beforeDayStart = now < dayStart
 
         return agenda(from: events, now: now).first { event in
-            guard !dismissed.contains(event.id) else { return false }
             if event.start <= now + nextDayGrace { return true }
             guard !beforeDayStart else { return false }
             return calendar.isDate(event.start, inSameDayAs: now)
         }
     }
 
-    /// The earliest future moment when the menu bar label, agenda membership, live dismissals,
+    /// The earliest future moment when the menu bar label, agenda membership,
     /// or day-bounded fetch window can change.
     static func nextUpdateDate(
         from events: [MeetingEvent],
         now: Date,
         dayStartMinutes: Int = defaultDayStartMinutes,
-        dismissed: Set<MeetingEvent.ID> = [],
         calendar: Calendar = .current
     ) -> Date? {
         var candidates: [Date] = []
@@ -105,15 +91,14 @@ enum MenuBarSummary {
         let dayStart = dayStartDate(for: now, minutes: dayStartMinutes, calendar: calendar)
 
         if let current = event(
-            from: liveAgenda, now: now, dayStartMinutes: dayStartMinutes, dismissed: dismissed,
-            calendar: calendar)
+            from: liveAgenda, now: now, dayStartMinutes: dayStartMinutes, calendar: calendar)
         {
             if let transition = nextCountdownTransition(
                 for: current, now: now)
             {
                 candidates.append(transition)
             }
-        } else if let upcoming = liveAgenda.first(where: { !dismissed.contains($0.id) }) {
+        } else if let upcoming = liveAgenda.first {
             let graceStart = upcoming.start.addingTimeInterval(-nextDayGrace)
             if graceStart > now {
                 candidates.append(graceStart)

@@ -9,7 +9,7 @@ Extracted and stripped down from [Tinycast](https://github.com/okbytes/tinycast)
 - **Auto-hiding menu bar**: Disappears completely when nothing is upcoming today (reopen the app from Finder or Spotlight anytime to open Settings).
 - **Compact display** shows a clock time, then minutes until start, then time remaining (`-25m`). Time-only labels use a standalone @, an hourglass, and a filled play triangle inside an outlined circle. Titled labels stay compact (`Standup · 10a`).
 - **Settings** include a **Show titles** switch and a **Day starts at** time picker (default **6:00 AM**, DST-safe).
-- **Click for today's schedule**: Compact time ranges (`10:00–10:30 AM`) for today's remaining events, **Dismiss** (with **Restore Dismissed**), and click-to-open in Calendar.app (series-level for recurring events).
+- **Click for today's schedule**: Compact time ranges (`10:00–10:30 AM`) for today's remaining events, click-to-open in Calendar.app (series-level for recurring events), and **Reload Calendars** to nudge macOS to sync calendar sources.
 - **Zero polling**: Reloads EventKit only on coalesced `.EKEventStoreChanged`, wake, day rollover, time-zone/clock changes, or calendar toggles — and sleeps its single timer directly to the next visible transition, event boundary, or midnight rollover instead of ticking every minute.
 
 ## Requirements

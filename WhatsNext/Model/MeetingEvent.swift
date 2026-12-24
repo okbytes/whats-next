@@ -14,8 +14,8 @@ struct MeetingEvent: Identifiable, Hashable, Sendable {
 
     func isInProgress(now: Date) -> Bool { start <= now && now < end }
 
-    /// Incorporates `start` so recurring instances are distinct and a rescheduled occurrence gets a
-    /// fresh ID (intentionally reappearing in the menu bar if the earlier time was dismissed).
+    /// Incorporates `start` so recurring instances get distinct IDs and rescheduled occurrences
+    /// get fresh identities.
     static func makeOccurrenceID(eventID: String, start: Date) -> ID {
         "\(eventID)|\(start.timeIntervalSinceReferenceDate)"
     }

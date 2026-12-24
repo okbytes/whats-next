@@ -37,8 +37,6 @@ final class AppModel {
         }
     }
 
-    private(set) var dismissed: Set<MeetingEvent.ID> = []
-
     /// Stored and updated only on flips so the `MenuBarExtra` scene never re-evaluates on ticks.
     private(set) var showsMenuBarItem = true
 
@@ -66,8 +64,7 @@ final class AppModel {
         return MenuBarSummary.event(
             from: store.events,
             now: clock.now,
-            dayStartMinutes: dayStartMinutes,
-            dismissed: dismissed)
+            dayStartMinutes: dayStartMinutes)
     }
 
     var menuBarAgenda: [MeetingDayGroup] {
@@ -78,10 +75,6 @@ final class AppModel {
             calendar: .current)
     }
 
-    var hasDismissedEvents: Bool {
-        !MenuBarSummary.liveDismissed(dismissed, in: store.events, now: clock.now).isEmpty
-    }
-
     func start() {
         guard !started else { return }
         started = true
@@ -89,7 +82,6 @@ final class AppModel {
         store.onEventsChanged = { [weak self] in
             guard let self else { return }
             let now = Date()
-            self.pruneDismissals(at: now)
             self.clock.refreshAndSchedule(now: now)
             self.syncMenuBarVisibility()
         }
@@ -98,7 +90,6 @@ final class AppModel {
             if access == .granted {
                 self.clock.refreshAndSchedule()
             } else {
-                self.dismissed.removeAll()
                 self.clock.stop()
             }
             self.syncMenuBarVisibility()
@@ -110,13 +101,11 @@ final class AppModel {
                     from: self.store.events,
                     now: now,
                     dayStartMinutes: self.dayStartMinutes,
-                    dismissed: self.dismissed,
                     calendar: .current)
             },
             onWake: { [weak self] now in
                 guard let self else { return }
                 self.store.reloadIfDayOrZoneChanged(now: now)
-                self.pruneDismissals(at: now)
                 self.syncMenuBarVisibility()
             })
 
@@ -148,16 +137,13 @@ final class AppModel {
         Task { _ = await store.requestAccess() }
     }
 
-    func dismiss(_ meeting: MeetingEvent) {
-        dismissed.insert(meeting.id)
+    func reloadCalendars() {
+        let now = Date()
+        store.refreshSources(now: now)
+        if store.access == .granted {
+            clock.refreshAndSchedule(now: now)
+        }
         syncMenuBarVisibility()
-        clock.reschedule()
-    }
-
-    func restoreDismissed() {
-        dismissed.removeAll()
-        syncMenuBarVisibility()
-        clock.reschedule()
     }
 
     func openInCalendar(_ meeting: MeetingEvent) {
@@ -229,7 +215,6 @@ final class AppModel {
             if wasGranted {
                 store.reload(now: now)
             }
-            pruneDismissals(at: now)
             clock.refreshAndSchedule(now: now)
         }
         syncMenuBarVisibility()
@@ -240,7 +225,6 @@ final class AppModel {
         if store.access == .granted {
             let now = Date()
             store.reloadIfDayOrZoneChanged(now: now)
-            pruneDismissals(at: now)
             clock.refreshAndSchedule(now: now)
         }
         syncMenuBarVisibility()
@@ -251,18 +235,9 @@ final class AppModel {
         guard store.access == .granted else { return }
         let now = Date()
         store.reloadIfDayOrZoneChanged(now: now)
-        pruneDismissals(at: now)
         if abs(now.timeIntervalSince(clock.now)) >= 1 {
             clock.refreshAndSchedule(now: now)
         }
         syncMenuBarVisibility()
-    }
-
-    private func pruneDismissals(at now: Date) {
-        guard !dismissed.isEmpty else { return }
-        let live = MenuBarSummary.liveDismissed(dismissed, in: store.events, now: now)
-        if live != dismissed {
-            dismissed = live
-        }
     }
 }

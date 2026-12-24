@@ -1,6 +1,6 @@
 // Agenda, fetch intervals, deterministic ordering, occurrence IDs, compact clock/countdown,
 // remaining in-progress timers, time-only icon anchoring, day start minutes & DST,
-// dismissal pruning, nextUpdateDate scheduling, title capping, time ranges, day groups.
+// nextUpdateDate scheduling, title capping, time ranges, day groups.
 import Foundation
 
 @main
@@ -38,8 +38,7 @@ struct CalendarTests {
         compactClockFormatting()
         countdownRemainingAndElapsed()
         menuBarDisplayAndAnchoring()
-        menuBarWindowAndDismissal()
-        dismissalPruning()
+        menuBarWindow()
         menuBarDayStartMinutesAndDST()
         nextUpdateScheduling()
         compactTimeRangesAnd24Hour()
@@ -168,7 +167,7 @@ struct CalendarTests {
         expect(id1 != id2, "recurring occurrences on different days get distinct IDs")
         expect(
             id1 != idMoved,
-            "rescheduling an occurrence changes its ID so a prior dismissal does not hide the new time"
+            "rescheduling an occurrence changes its ID"
         )
     }
 
@@ -363,7 +362,7 @@ struct CalendarTests {
             "long titles cap at 18 characters with an ellipsis")
     }
 
-    static func menuBarWindowAndDismissal() {
+    static func menuBarWindow() {
         let morning = date(year: 2026, month: 8, day: 23, hour: 10)
         let first = event(
             id: "first", starting: date(year: 2026, month: 8, day: 23, hour: 10, minute: 15))
@@ -373,17 +372,7 @@ struct CalendarTests {
             MenuBarSummary.event(
                 from: [first, second], now: morning, dayStartMinutes: 360, calendar: calendar)?.id
                 == "first",
-            "earliest undismissed event today wins")
-        expect(
-            MenuBarSummary.event(
-                from: [first, second], now: morning, dayStartMinutes: 360, dismissed: ["first"],
-                calendar: calendar)?.id == "second",
-            "dismissing the first hands off to the next")
-        expect(
-            MenuBarSummary.event(
-                from: [first], now: morning, dayStartMinutes: 360, dismissed: ["first"],
-                calendar: calendar) == nil,
-            "dismissing the only event clears the menu bar")
+            "earliest event today wins")
 
         let overnight = event(
             id: "overnight", starting: date(year: 2026, month: 8, day: 23, hour: 23, minute: 30),
@@ -407,20 +396,6 @@ struct CalendarTests {
                 from: [midnight], now: date(year: 2026, month: 8, day: 23, hour: 23, minute: 29),
                 dayStartMinutes: 360, calendar: calendar) == nil,
             "31 minutes across midnight stays quiet")
-    }
-
-    static func dismissalPruning() {
-        let ended = event(
-            id: "ended", starting: date(year: 2026, month: 8, day: 23, hour: 9), minutes: 30)
-        let active = event(
-            id: "active", starting: date(year: 2026, month: 8, day: 23, hour: 11), minutes: 30)
-        let at10 = date(year: 2026, month: 8, day: 23, hour: 10)
-
-        let pruned = MenuBarSummary.liveDismissed(
-            ["ended", "active", "deleted"], in: [ended, active], now: at10)
-        expect(
-            pruned == ["active"],
-            "liveDismissed drops ended and deleted events while retaining upcoming dismissed ones")
     }
 
     static func menuBarDayStartMinutesAndDST() {
