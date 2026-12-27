@@ -1,4 +1,4 @@
-// Agenda, fetch intervals, deterministic ordering, occurrence IDs, compact clock/countdown,
+// Agenda, fetch intervals, deterministic ordering, occurrence IDs, clock/countdown,
 // remaining in-progress timers, time-only icon anchoring, day start minutes & DST,
 // nextUpdateDate scheduling, title capping, time ranges, day groups.
 import Foundation
@@ -35,7 +35,7 @@ struct CalendarTests {
         agendaFilteringAndDeterministicTies()
         upcomingAgendaScope()
         occurrenceIdentity()
-        compactClockFormatting()
+        clockFormatting()
         countdownRemainingAndElapsed()
         menuBarDisplayAndAnchoring()
         menuBarWindow()
@@ -171,42 +171,48 @@ struct CalendarTests {
         )
     }
 
-    static func compactClockFormatting() {
+    static func clockFormatting() {
         expect(
-            MenuBarSummary.compactClock(
-                date(year: 2026, month: 8, day: 23, hour: 10, minute: 0), calendar: calendar)
-                == "10a",
-            "whole-hour AM drops :00 (10a)")
+            normalizeSpace(
+                MenuBarSummary.clock(
+                    date(year: 2026, month: 8, day: 23, hour: 10, minute: 0), calendar: calendar))
+                == "10:00 AM",
+            "whole-hour AM formats as 10:00 AM")
         expect(
-            MenuBarSummary.compactClock(
-                date(year: 2026, month: 8, day: 23, hour: 10, minute: 30), calendar: calendar)
-                == "10:30a",
-            "non-zero minutes keep minutes (10:30a)")
+            normalizeSpace(
+                MenuBarSummary.clock(
+                    date(year: 2026, month: 8, day: 23, hour: 10, minute: 30), calendar: calendar))
+                == "10:30 AM",
+            "non-zero minutes format as 10:30 AM")
         expect(
-            MenuBarSummary.compactClock(
-                date(year: 2026, month: 8, day: 23, hour: 14, minute: 0), calendar: calendar)
-                == "2p",
-            "whole-hour PM drops :00 (2p)")
+            normalizeSpace(
+                MenuBarSummary.clock(
+                    date(year: 2026, month: 8, day: 23, hour: 14, minute: 0), calendar: calendar))
+                == "2:00 PM",
+            "whole-hour PM formats as 2:00 PM")
         expect(
-            MenuBarSummary.compactClock(
-                date(year: 2026, month: 8, day: 23, hour: 12, minute: 0), calendar: calendar)
-                == "12p",
-            "noon formats as 12p")
+            normalizeSpace(
+                MenuBarSummary.clock(
+                    date(year: 2026, month: 8, day: 23, hour: 12, minute: 0), calendar: calendar))
+                == "12:00 PM",
+            "noon formats as 12:00 PM")
         expect(
-            MenuBarSummary.compactClock(
-                date(year: 2026, month: 8, day: 23, hour: 0, minute: 0), calendar: calendar)
-                == "12a",
-            "midnight formats as 12a")
+            normalizeSpace(
+                MenuBarSummary.clock(
+                    date(year: 2026, month: 8, day: 23, hour: 0, minute: 0), calendar: calendar))
+                == "12:00 AM",
+            "midnight formats as 12:00 AM")
         expect(
-            MenuBarSummary.compactClock(
-                date(year: 2026, month: 8, day: 23, hour: 0, minute: 5), calendar: calendar)
-                == "12:05a",
-            "five past midnight pads minutes (12:05a)")
+            normalizeSpace(
+                MenuBarSummary.clock(
+                    date(year: 2026, month: 8, day: 23, hour: 0, minute: 5), calendar: calendar))
+                == "12:05 AM",
+            "five past midnight pads minutes (12:05 AM)")
         expect(
-            MenuBarSummary.compactClock(
+            MenuBarSummary.clock(
                 date(year: 2026, month: 8, day: 23, hour: 14, minute: 0), calendar: cal24)
                 == "14:00",
-            "24-hour locale formats compact clock as HH:mm")
+            "24-hour locale formats clock as HH:mm")
     }
 
     static func countdownRemainingAndElapsed() {
@@ -214,13 +220,21 @@ struct CalendarTests {
         let meeting = event(id: "standup", starting: start, minutes: 30)
 
         expect(
-            MenuBarSummary.countdown(
-                for: meeting, now: start.addingTimeInterval(-90 * 60), calendar: calendar) == "10a",
-            "more than an hour out shows compact clock time (10a)")
+            normalizeSpace(
+                MenuBarSummary.countdown(
+                    for: meeting, now: start.addingTimeInterval(-90 * 60), calendar: calendar))
+                == "10:00 AM",
+            "more than an hour out shows clock time (10:00 AM)")
+        expect(
+            normalizeSpace(
+                MenuBarSummary.countdown(
+                    for: meeting, now: start.addingTimeInterval(-60 * 60), calendar: calendar))
+                == "10:00 AM",
+            "exactly an hour out stays on clock time (10:00 AM)")
         expect(
             MenuBarSummary.countdown(
-                for: meeting, now: start.addingTimeInterval(-60 * 60), calendar: calendar) == "10a",
-            "exactly an hour out stays on compact clock time (10a)")
+                for: meeting, now: start.addingTimeInterval(-90 * 60), calendar: cal24) == "10:00",
+            "more than an hour out respects 24-hour clock (10:00)")
         expect(
             MenuBarSummary.countdown(
                 for: meeting, now: start.addingTimeInterval(-59 * 60), calendar: calendar) == "59m",
@@ -278,27 +292,34 @@ struct CalendarTests {
         let standup = event(id: "standup", title: "Standup", starting: start, minutes: 30)
         let blank = event(id: "blank", title: "   ", starting: start, minutes: 30)
 
-        // Titles ON: no icon, no preposition.
+        // Titles ON: no icon, no preposition, two-space separator.
         let distantTitled = MenuBarSummary.menuBarDisplay(
             for: standup, now: start.addingTimeInterval(-90 * 60), showTitles: true,
             calendar: calendar)
         expect(
-            distantTitled == MenuBarDisplay(text: "Standup · 10a", badge: nil),
-            "titled distant display uses compact clock without icon")
+            distantTitled.badge == nil && normalizeSpace(distantTitled.text) == "Standup  10:00 AM",
+            "titled distant display uses full clock with two spaces and no icon")
+
+        let distantTitled24 = MenuBarSummary.menuBarDisplay(
+            for: standup, now: start.addingTimeInterval(-90 * 60), showTitles: true,
+            calendar: cal24)
+        expect(
+            distantTitled24 == MenuBarDisplay(text: "Standup  10:00", badge: nil),
+            "titled distant display respects 24-hour clock")
 
         let soonTitled = MenuBarSummary.menuBarDisplay(
             for: standup, now: start.addingTimeInterval(-49 * 60), showTitles: true,
             calendar: calendar)
         expect(
-            soonTitled == MenuBarDisplay(text: "Standup · 49m", badge: nil),
+            soonTitled == MenuBarDisplay(text: "Standup  49m", badge: nil),
             "titled upcoming display omits 'in' and icon")
 
         let inProgressTitled = MenuBarSummary.menuBarDisplay(
             for: standup, now: start.addingTimeInterval(5 * 60 + 0.05), showTitles: true,
             calendar: calendar)
         expect(
-            inProgressTitled == MenuBarDisplay(text: "Standup · -25m", badge: nil),
-            "titled in-progress countdown reads Standup · -25m")
+            inProgressTitled == MenuBarDisplay(text: "Standup  -25m", badge: nil),
+            "titled in-progress countdown reads Standup  -25m")
 
         // Titles OFF (time-only): badges follow the meeting phase.
         let distantTimeOnly = MenuBarSummary.menuBarDisplay(
@@ -471,13 +492,13 @@ struct CalendarTests {
                 == date(year: 2026, month: 8, day: 23, hour: 7, minute: 30),
             "before dayStartMinutes, sleeps directly until dayStartMinutes (7:30 AM)")
 
-        // Distant event (> 59m away, static "10a"): sleeps straight to 9:01 AM (zero intermediate wakeups).
+        // Distant event (> 59m away, static "10:00 AM"): sleeps straight to 9:01 AM (zero intermediate wakeups).
         expect(
             MenuBarSummary.nextUpdateDate(
                 from: [standup], now: date(year: 2026, month: 8, day: 23, hour: 7, minute: 30),
                 dayStartMinutes: 360, calendar: calendar)
                 == date(year: 2026, month: 8, day: 23, hour: 9, minute: 1),
-            "distant event showing compact clock sleeps directly until 59m out (9:01 AM)")
+            "distant event showing clock time sleeps directly until 59m out (9:01 AM)")
 
         // Within 59 minutes ("49m" at 9:11:00.05): wakes at 9:12:00.
         expect(

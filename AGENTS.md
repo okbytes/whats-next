@@ -19,8 +19,8 @@ Built primarily for Brett's work Mac (published free/busy calendar) and personal
 - **Menu bar display:**
   - No colored calendar dot in the menu bar.
   - Binary **Show titles** toggle (no `"Busy"` heuristics).
-  - Title cap is `18` characters (`…`) with `·` separator.
-  - With titles, `>= 60m` out: compact clock dropping `:00` on whole hours (`10a`, `10:30a`, `2p`; `14:00` in 24-hour locales).
+  - Title cap is `18` characters (`…`) with two spaces before the timing (`Standup  10:00 AM`, `Standup  49m`, `Standup  -25m`).
+  - `>= 60m` out: locale clock matching macOS (`10:00 AM`, `1:30 PM`; `14:00` in 24-hour locales).
   - `<= 59m` out: exact minutes (`59m`…`1m`).
   - Time-only (or blank title) uses `at` for clock time, `hourglass` for upcoming minutes, and `play.circle` during meetings.
   - Active meetings count down immediately with a narrow hyphen prefix (`-25m`, `-1.5h`).

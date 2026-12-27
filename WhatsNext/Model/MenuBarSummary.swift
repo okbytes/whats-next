@@ -9,7 +9,7 @@ struct MenuBarDisplay: Equatable, Sendable {
 enum MenuBarSummary {
     static let titleCap = 18
     static let nextDayGrace: TimeInterval = 30 * 60
-    /// Switch from compact clock (`10a`) to minute countdown (`59m`..`1m`) once <= 59 min away.
+    /// Switch from clock time (`10:00 AM`) to minute countdown (`59m`..`1m`) once <= 59 min away.
     static let minuteCountdownThreshold: TimeInterval = 59 * 60
     static let defaultDayStartMinutes = 6 * 60
     static let maxDayStartMinutes = 24 * 60 - 1
@@ -174,15 +174,10 @@ enum MenuBarSummary {
         showTitles: Bool,
         calendar: Calendar = .current
     ) -> MenuBarDisplay {
+        let timing = countdown(for: event, now: now, calendar: calendar)
         if let visible = visibleTitle(for: event.title, showTitles: showTitles) {
-            let timing = countdown(
-                for: event, now: now,
-                calendar: calendar)
-            return MenuBarDisplay(text: "\(title(visible)) · \(timing)", badge: nil)
+            return MenuBarDisplay(text: "\(title(visible))  \(timing)", badge: nil)
         }
-        let timing = countdown(
-            for: event, now: now, useFullClock: true,
-            calendar: calendar)
         let badge: MenuBarDisplay.Badge
         if now >= event.start {
             badge = .playing
@@ -192,42 +187,25 @@ enum MenuBarSummary {
         return MenuBarDisplay(text: timing, badge: badge)
     }
 
-    /// Compact timing string:
-    /// - Upcoming > 59m: full clock for time-only labels, compact clock with titles
+    /// Timing string:
+    /// - Upcoming > 59m: locale clock (`10:00 AM`, `1:30 PM`, `14:00`)
     /// - Upcoming <= 59m: `59m`..`1m`
+    /// - In progress: `-25m`..`-1m`, `-1h`, `-1.5h`
     static func countdown(
         for event: MeetingEvent,
         now: Date,
-        useFullClock: Bool = false,
         calendar: Calendar = .current
     ) -> String {
         if now < event.start {
             let delta = event.start.timeIntervalSince(now)
             if delta > minuteCountdownThreshold {
-                return useFullClock
-                    ? clock(event.start, calendar: calendar)
-                    : compactClock(event.start, calendar: calendar)
+                return clock(event.start, calendar: calendar)
             }
             let minutes = max(1, Int((delta / 60).rounded(.up)))
             return "\(minutes)m"
         }
 
         return "-\(compactRemainingDuration(event.end.timeIntervalSince(now)))"
-    }
-
-    /// Compact clock time: `10a`, `10:30a`, `2p`, `12p` in 12-hour locales; `10:00`, `14:30` in 24-hour.
-    static func compactClock(_ date: Date, calendar: Calendar = .current) -> String {
-        let hour24 = calendar.component(.hour, from: date)
-        let minute = calendar.component(.minute, from: date)
-        if uses24HourClock(calendar: calendar) {
-            return String(format: "%02d:%02d", hour24, minute)
-        }
-        let hour12 = hour24 % 12 == 0 ? 12 : hour24 % 12
-        let period = hour24 < 12 ? "a" : "p"
-        if minute == 0 {
-            return "\(hour12)\(period)"
-        }
-        return String(format: "%d:%02d%@", hour12, minute, period)
     }
 
     static func clock(_ date: Date, calendar: Calendar = .current) -> String {
@@ -254,12 +232,6 @@ enum MenuBarSummary {
     }
 
     // MARK: - Private
-
-    private static func uses24HourClock(calendar: Calendar) -> Bool {
-        let locale = calendar.locale ?? Locale(identifier: "en_US")
-        let format = DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: locale) ?? ""
-        return !format.contains("a")
-    }
 
     private static func compactRemainingDuration(_ interval: TimeInterval) -> String {
         if interval <= 60 * 60 {
