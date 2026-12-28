@@ -7,191 +7,34 @@ struct SettingsView: View {
 
     @State private var launchStatus = LaunchAtLogin.status
     @State private var launchError: String?
-    @State private var rootHeight: CGFloat = 0
-    @State private var calendarsViewportHeight: CGFloat = 0
-    @State private var calendarsContentHeight: CGFloat = 0
 
     private var model: AppModel { AppModel.shared }
     private var store: CalendarStore { model.store }
 
     var body: some View {
         @Bindable var model = model
-        VStack(alignment: .leading, spacing: 14) {
-            if store.access == .notDetermined {
-                SettingsCard {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Calendar access is needed")
-                            Text("Reads today's events locally. Nothing leaves this Mac.")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        Button("Allow Calendar Access…") {
-                            model.requestAccess()
-                        }
-                    }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 10)
-                }
-            } else if store.access == .denied {
-                SettingsCard {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Calendar access is off")
-                            Text("Allow access in Privacy & Security ▸ Calendars.")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        Button("Open System Settings…") {
-                            CalendarStore.openCalendarSettings()
-                        }
-                    }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 10)
-                }
+        Form {
+            accessSection
+
+            Section {
+                Toggle("Show titles", isOn: $model.showTitles)
+                DatePicker(
+                    "Day starts at",
+                    selection: dayStartBinding,
+                    displayedComponents: .hourAndMinute
+                )
+                .datePickerStyle(.stepperField)
+                Toggle("Launch at login", isOn: launchAtLoginBinding)
+                launchDetail
             }
 
-            SettingsSection(title: "Menu Bar") {
-                SettingsCard {
-                    VStack(spacing: 0) {
-                        HStack {
-                            Text("Show titles")
-                            Spacer()
-                            Toggle("Show titles", isOn: $model.showTitles)
-                                .labelsHidden()
-                                .toggleStyle(.switch)
-                                .controlSize(.small)
-                        }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 9)
-
-                        Divider().padding(.horizontal, 12)
-
-                        HStack {
-                            Text("Day starts at")
-                            Spacer()
-                            DatePicker(
-                                "Day starts at",
-                                selection: dayStartBinding,
-                                displayedComponents: .hourAndMinute
-                            )
-                            .labelsHidden()
-                            .datePickerStyle(.stepperField)
-                        }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                    }
-                }
-            }
-
-            SettingsSection(
-                title: "Calendars",
-                footer: store.calendars.isEmpty ? nil : "New calendars are included automatically."
-            ) {
-                SettingsCard {
-                    if store.calendars.isEmpty {
-                        Text(
-                            store.access == .granted
-                                ? "No calendars on this Mac."
-                                : "Grant calendar access above to pick calendars."
-                        )
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, minHeight: 72, alignment: .center)
-                        .padding(.horizontal, 12)
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { h in
-                            calendarsViewportHeight = h
-                            calendarsContentHeight = h
-                            reportNaturalHeight()
-                        }
-                    } else {
-                        ScrollView {
-                            VStack(spacing: 0) {
-                                ForEach(Array(store.calendars.enumerated()), id: \.element.id) {
-                                    index, calendar in
-                                    if index > 0 {
-                                        Divider().padding(.horizontal, 12)
-                                    }
-                                    CalendarRow(calendar: calendar)
-                                        .padding(.horizontal, 12)
-                                        .padding(.vertical, 7)
-                                }
-                            }
-                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { h in
-                                calendarsContentHeight = h
-                                reportNaturalHeight()
-                            }
-                        }
-                        .frame(
-                            minHeight: min(88, max(calendarsContentHeight, 44)),
-                            maxHeight: calendarsContentHeight > 0 ? calendarsContentHeight : .infinity
-                        )
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { h in
-                            calendarsViewportHeight = h
-                            reportNaturalHeight()
-                        }
-                    }
-                }
-            }
-
-            SettingsSection(title: "General", footer: Self.versionLabel) {
-                SettingsCard {
-                    VStack(spacing: 0) {
-                        HStack {
-                            Text("Launch at login")
-                            Spacer()
-                            Toggle("Launch at login", isOn: launchAtLoginBinding)
-                                .labelsHidden()
-                                .toggleStyle(.switch)
-                                .controlSize(.small)
-                        }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 9)
-
-                        if launchStatus == .requiresApproval {
-                            Divider().padding(.horizontal, 12)
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text("Approval needed")
-                                    Text("Allow What's Next in System Settings ▸ General ▸ Login Items.")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                Button("Cancel") {
-                                    do {
-                                        launchStatus = try LaunchAtLogin.set(false)
-                                        launchError = nil
-                                    } catch {
-                                        launchStatus = LaunchAtLogin.status
-                                        launchError = error.localizedDescription
-                                    }
-                                }
-                                Button("Open Login Items…") {
-                                    LaunchAtLogin.openLoginItemsSettings()
-                                }
-                            }
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 9)
-                        } else if let launchError {
-                            Divider().padding(.horizontal, 12)
-                            Text(launchError)
-                                .font(.caption)
-                                .foregroundStyle(.red)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 8)
-                        }
-                    }
-                }
-            }
+            calendarSections
         }
-        .padding(18)
-        .frame(maxWidth: .infinity)
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { h in
-            rootHeight = h
-            reportNaturalHeight()
+        .formStyle(.grouped)
+        .onScrollGeometryChange(for: CGFloat.self) {
+            $0.contentSize.height + $0.contentInsets.top + $0.contentInsets.bottom
+        } action: { _, height in
+            onNaturalHeightChange?(height)
         }
         .onAppear {
             refreshExternalState()
@@ -202,11 +45,74 @@ struct SettingsView: View {
         }
     }
 
-    private func reportNaturalHeight() {
-        guard rootHeight > 0, calendarsViewportHeight > 0, calendarsContentHeight > 0 else { return }
-        let chromeHeight = rootHeight - calendarsViewportHeight
-        guard chromeHeight > 0 else { return }
-        onNaturalHeightChange?(chromeHeight + calendarsContentHeight)
+    @ViewBuilder private var accessSection: some View {
+        switch store.access {
+        case .granted:
+            EmptyView()
+        case .notDetermined:
+            Section {
+                LabeledContent {
+                    Button("Allow Access…") { model.requestAccess() }
+                } label: {
+                    Text("Calendar access is needed")
+                    Text("Events are read locally and never leave this Mac.")
+                }
+            }
+        case .denied:
+            Section {
+                LabeledContent {
+                    Button("Open System Settings…") { CalendarStore.openCalendarSettings() }
+                } label: {
+                    Text("Calendar access is off")
+                    Text("Allow it in Privacy & Security.")
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var launchDetail: some View {
+        if launchStatus == .requiresApproval {
+            LabeledContent("Approval needed") {
+                HStack {
+                    Button("Cancel") { setLaunchAtLogin(false) }
+                    Button("Open Login Items…") { LaunchAtLogin.openLoginItemsSettings() }
+                }
+            }
+        } else if let launchError {
+            Text(launchError)
+                .font(.callout)
+                .foregroundStyle(.red)
+        }
+    }
+
+    @ViewBuilder private var calendarSections: some View {
+        let accounts = Self.accounts(in: store.calendars)
+        ForEach(accounts, id: \.name) { account in
+            Section(account.name) {
+                ForEach(account.calendars) { calendar in
+                    CalendarRow(calendar: calendar)
+                }
+            }
+        }
+        Section {
+        } footer: {
+            VStack(alignment: .leading, spacing: 4) {
+                if !store.calendars.isEmpty {
+                    Text("New calendars are included automatically.")
+                }
+                Text(Self.versionLabel)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    /// `store.calendars` is already sorted by title, so each account keeps that order.
+    private static func accounts(
+        in calendars: [MeetingCalendar]
+    ) -> [(name: String, calendars: [MeetingCalendar])] {
+        Dictionary(grouping: calendars, by: \.accountName)
+            .map { (name: $0.key, calendars: $0.value) }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
     private var dayStartBinding: Binding<Date> {
@@ -221,16 +127,18 @@ struct SettingsView: View {
     private var launchAtLoginBinding: Binding<Bool> {
         Binding(
             get: { launchStatus == .enabled },
-            set: { enabled in
-                do {
-                    launchStatus = try LaunchAtLogin.set(enabled)
-                    launchError = nil
-                } catch {
-                    launchStatus = LaunchAtLogin.status
-                    launchError = error.localizedDescription
-                }
-            }
+            set: { setLaunchAtLogin($0) }
         )
+    }
+
+    private func setLaunchAtLogin(_ enabled: Bool) {
+        do {
+            launchStatus = try LaunchAtLogin.set(enabled)
+            launchError = nil
+        } catch {
+            launchStatus = LaunchAtLogin.status
+            launchError = error.localizedDescription
+        }
     }
 
     private func refreshExternalState() {
@@ -254,67 +162,20 @@ struct SettingsView: View {
     }
 }
 
-private struct SettingsSection<Content: View>: View {
-    let title: String
-    var footer: String? = nil
-    @ViewBuilder let content: () -> Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title)
-                .font(.headline)
-                .padding(.leading, 4)
-            content()
-            if let footer {
-                Text(footer)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .padding(.leading, 4)
-            }
-        }
-    }
-}
-
-private struct SettingsCard<Content: View>: View {
-    @ViewBuilder let content: () -> Content
-
-    var body: some View {
-        content()
-            .frame(maxWidth: .infinity)
-            .background(
-                Color(nsColor: .controlBackgroundColor).opacity(0.6),
-                in: RoundedRectangle(cornerRadius: 10, style: .continuous)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(Color(nsColor: .separatorColor).opacity(0.6), lineWidth: 0.5)
-            )
-    }
-}
-
 private struct CalendarRow: View {
     let calendar: MeetingCalendar
 
     private var store: CalendarStore { AppModel.shared.store }
 
     var body: some View {
-        HStack(spacing: 8) {
-            Circle()
-                .fill(dotColor)
-                .frame(width: 8, height: 8)
-            VStack(alignment: .leading, spacing: 1) {
+        Toggle(isOn: binding) {
+            Label {
                 Text(calendar.title)
-                if !calendar.accountName.isEmpty {
-                    Text(calendar.accountName)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
+            } icon: {
+                Circle()
+                    .fill(dotColor)
+                    .frame(width: 10, height: 10)
             }
-            Spacer()
-            Toggle("", isOn: binding)
-                .labelsHidden()
-                .toggleStyle(.checkbox)
-                .accessibilityLabel("Include \(calendar.title)")
         }
     }
 

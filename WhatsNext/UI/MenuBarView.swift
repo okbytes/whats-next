@@ -75,17 +75,17 @@ struct CalendarMenuBarMenu: View {
 
             Section {
                 if access == .granted {
-                    Button("Reload Calendars", systemImage: "arrow.clockwise") {
+                    Button("Reload Calendars") {
                         model.reloadCalendars()
                     }
                 }
 
-                Button("Settings…", systemImage: "gearshape") {
+                Button("Settings…") {
                     model.showSettings()
                 }
                 .keyboardShortcut(",")
 
-                Button("Quit", systemImage: "power") {
+                Button("Quit") {
                     NSApp.terminate(nil)
                 }
                 .keyboardShortcut("q")
@@ -99,42 +99,51 @@ private struct MenuBarAgenda: View {
     var body: some View {
         let model = AppModel.shared
         let now = model.clock.now
-        let showTitles = model.showTitles
         let groups = model.menuBarAgenda
+        let current = groups.flatMap(\.meetings).filter { $0.isInProgress(now: now) }
 
         if groups.isEmpty {
             Section {
                 Text("No upcoming events")
             }
-        } else {
-            ForEach(groups) { group in
+        }
+        if !current.isEmpty {
+            Section("Now") {
+                ForEach(current) { MeetingItem(meeting: $0) }
+            }
+        }
+        ForEach(groups) { group in
+            let upcoming = group.meetings.filter { !$0.isInProgress(now: now) }
+            if !upcoming.isEmpty {
                 Section(group.day.title(calendar: .current)) {
-                    ForEach(group.meetings) { meeting in
-                        Button {
-                            model.openInCalendar(meeting)
-                        } label: {
-                            Label {
-                                Text(Self.rowText(for: meeting, showTitles: showTitles))
-                                    .monospacedDigit()
-                            } icon: {
-                                CalendarSymbol(
-                                    name: meeting.isInProgress(now: now) ? "circle.fill" : "circle",
-                                    color: meeting.calendarColor)
-                            }
-                        }
-                    }
+                    ForEach(upcoming) { MeetingItem(meeting: $0) }
                 }
             }
         }
     }
+}
 
-    private static func rowText(for meeting: MeetingEvent, showTitles: Bool) -> String {
-        let range = MenuBarSummary.timeRange(start: meeting.start, end: meeting.end)
-        guard let title = MenuBarSummary.visibleTitle(for: meeting.title, showTitles: showTitles)
-        else {
-            return range
+private struct MeetingItem: View {
+    let meeting: MeetingEvent
+
+    var body: some View {
+        let model = AppModel.shared
+        let time = MenuBarSummary.timeRange(start: meeting.start, end: meeting.end)
+        let title = MenuBarSummary.visibleTitle(for: meeting.title, showTitles: model.showTitles)
+
+        Button {
+            model.openInCalendar(meeting)
+        } label: {
+            Label {
+                Text(title ?? time)
+            } icon: {
+                CalendarSymbol(name: "circle.fill", color: meeting.calendarColor)
+            }
+            // A sibling `Text` becomes the native menu item subtitle.
+            if title != nil {
+                Text(time)
+            }
         }
-        return "\(range)  \(title)"
     }
 }
 

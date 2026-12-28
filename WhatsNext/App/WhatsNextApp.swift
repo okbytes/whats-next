@@ -51,7 +51,8 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     private static let initialHeightCap: CGFloat = 560
 
     private var window: NSWindow?
-    private var hasSizedInitially = false
+    /// Until the user drags the window, its height follows the content (e.g. calendars loading).
+    private var userResized = false
 
     func show() {
         AppModel.shared.store.refreshAccess()
@@ -61,7 +62,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             return
         }
 
-        hasSizedInitially = false
+        userResized = false
         let hosting = NSHostingController(
             rootView: SettingsView { [weak self] naturalHeight in
                 self?.updateVerticalBounds(naturalHeight: naturalHeight)
@@ -70,11 +71,17 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
 
         let window = CloseableWindow(
             contentRect: NSRect(x: 0, y: 0, width: Self.fixedWidth, height: 440),
-            styleMask: [.titled, .closable, .resizable],
+            styleMask: [.titled, .closable, .resizable, .fullSizeContentView],
             backing: .buffered,
             defer: false)
         window.title = "What's Next Settings"
-        window.contentViewController = hosting
+        // SwiftUI resets the window's size limits when its hosting controller owns the content.
+        let container = NSViewController()
+        container.view = NSView()
+        container.addChild(hosting)
+        hosting.view.autoresizingMask = [.width, .height]
+        container.view.addSubview(hosting.view)
+        window.contentViewController = container
         window.isReleasedWhenClosed = false
         window.delegate = self
 
@@ -82,6 +89,8 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         window.setContentSize(NSSize(width: Self.fixedWidth, height: 440))
         window.center()
         window.makeKeyAndOrderFront(nil)
+        // Otherwise the time field opens with its hour selected.
+        window.makeFirstResponder(nil)
         self.window = window
     }
 
@@ -93,8 +102,11 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         if let closing = notification.object as? NSWindow, closing === window {
             window = nil
-            hasSizedInitially = false
         }
+    }
+
+    func windowDidEndLiveResize(_ notification: Notification) {
+        userResized = true
     }
 
     /// Locks width at `fixedWidth` and caps vertical growth at the exact height needed to show all
@@ -107,9 +119,9 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
 
         applyBounds(to: window, minContentHeight: minHeight, maxContentHeight: maxHeight)
 
-        let currentHeight = window.contentLayoutRect.height
+        let currentHeight = window.contentRect(forFrameRect: window.frame).height
         let targetHeight: CGFloat =
-            if !hasSizedInitially {
+            if !userResized {
                 min(maxHeight, Self.initialHeightCap)
             } else if currentHeight > maxHeight + 1 {
                 maxHeight
@@ -118,7 +130,6 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             } else {
                 currentHeight
             }
-        hasSizedInitially = true
 
         let needsResize =
             abs(currentHeight - targetHeight) > 1
