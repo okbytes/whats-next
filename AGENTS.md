@@ -7,12 +7,13 @@ Built primarily for Brett's work Mac (published free/busy calendar) and personal
 ## Commands
 
 - Model tests (pure Foundation): `./scripts/run-tests.sh`
-- Build & install Dev (`~/Applications/What's Next Dev.app`, `com.okbytes.whats-next.dev`): `./scripts/install-dev.sh`
-- Clean up Dev when finished (after installing a release, or when testing ends): quit it, then delete only `~/Applications/What's Next Dev.app`. Otherwise Spotlight shows two near-identical apps and both can add a menu bar item. Keep its defaults and Calendar grant so the next `install-dev.sh` picks up where it left off.
+- Build & install Dev (`/Applications/What's Next Dev.app`, `com.okbytes.whats-next.dev`): `./scripts/install-dev.sh`
+- Clean up Dev when finished (after installing a release, or when testing ends): quit it, then delete only `/Applications/What's Next Dev.app`. Otherwise Spotlight shows two near-identical apps and both can add a menu bar item. Keep its defaults and Calendar grant so the next `install-dev.sh` picks up where it left off.
 - Regenerate Xcode project after adding/removing files or editing `project.yml`: `xcodegen generate`
 - Verify Release signature & entitlements: `./scripts/verify-signature.sh <path-to-.app>`
 - Cut signed, notarized GitHub release (only when asked): `./scripts/release.sh [version]`
-- Work-Mac install/update: `gh api repos/okbytes/whats-next/contents/scripts/install.sh -H "Accept: application/vnd.github.raw" | bash`
+- Install/update from the latest release into `/Applications`: `./scripts/install.sh`
+- Work-Mac install/update into `~/Applications`, since `/Applications` is managed there: `gh api repos/okbytes/whats-next/contents/scripts/install-user.sh -H "Accept: application/vnd.github.raw" | bash`
 
 ## Product decisions
 

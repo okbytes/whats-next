@@ -1,5 +1,5 @@
 #!/bin/bash
-# Install or update What's Next into ~/Applications from GitHub Releases.
+# Install or update What's Next into /Applications from GitHub Releases.
 # Usage: ./scripts/install.sh [tag]
 # Or without a checkout:
 #   gh api repos/okbytes/whats-next/contents/scripts/install.sh \
@@ -8,7 +8,14 @@ set -euo pipefail
 
 REPO="okbytes/whats-next"
 APP_NAME="What's Next.app"
-DEST="$HOME/Applications/$APP_NAME"
+# install-user.sh sets APPLICATIONS_DIR to ~/Applications. A copy already there is updated in place.
+if [ -z "${APPLICATIONS_DIR:-}" ]; then
+    APPLICATIONS_DIR="/Applications"
+    if [ ! -e "/Applications/$APP_NAME" ] && [ -e "$HOME/Applications/$APP_NAME" ]; then
+        APPLICATIONS_DIR="$HOME/Applications"
+    fi
+fi
+DEST="$APPLICATIONS_DIR/$APP_NAME"
 BUNDLE_ID="com.okbytes.whats-next"
 EXPECTED_TEAM_ID="P4RDBS9676"
 DEV_ID_REQUIREMENT="anchor apple generic and identifier \"$BUNDLE_ID\" and certificate 1[field.1.2.840.113635.100.6.2.6] and certificate leaf[field.1.2.840.113635.100.6.1.13] and certificate leaf[subject.OU] = \"$EXPECTED_TEAM_ID\""
@@ -34,6 +41,9 @@ bundle_id() {
 
 main() {
     command -v gh >/dev/null || fail "Install the GitHub CLI (brew install gh), then run: gh auth login"
+    mkdir -p "$APPLICATIONS_DIR"
+    [ -w "$APPLICATIONS_DIR" ] ||
+        fail "Can't write to $APPLICATIONS_DIR. Use install-user.sh to install into ~/Applications."
 
     local app plist version
     WORK_DIR="$(mktemp -d)"
@@ -68,8 +78,7 @@ main() {
         fi
 
         echo "▸ Installing $DEST"
-        mkdir -p "$HOME/Applications"
-        STAGING_DIR="$(mktemp -d "$HOME/Applications/.whats-next.XXXXXX")"
+        STAGING_DIR="$(mktemp -d "$APPLICATIONS_DIR/.whats-next.XXXXXX")"
         ditto "$app" "$STAGING_DIR/$APP_NAME"
         codesign --verify --deep --strict -R="$DEV_ID_REQUIREMENT" "$STAGING_DIR/$APP_NAME" ||
             fail "Staged app failed signature verification."

@@ -23,7 +23,7 @@ Extracted and stripped down from [Tinycast](https://github.com/okbytes/tinycast)
 # Run pure-Foundation model tests
 ./scripts/run-tests.sh
 
-# Generate Xcode project, build team-signed Dev copy & install ~/Applications/What's Next Dev.app
+# Generate Xcode project, build team-signed Dev copy & install /Applications/What's Next Dev.app
 ./scripts/install-dev.sh
 ```
 
@@ -42,8 +42,11 @@ Release builds sign with `Developer ID Application`, secure timestamp, and Harde
 # Build, verify signature/entitlements, notarize, staple, re-verify zip, tag & publish to GitHub Releases
 ./scripts/release.sh 0.1.0
 
-# Install or update ~/Applications/What's Next.app from GitHub Releases on any Mac
+# Install or update /Applications/What's Next.app from GitHub Releases on any Mac
 ./scripts/install.sh
+
+# Or into ~/Applications, for a Mac where /Applications is managed
+./scripts/install-user.sh
 
 # Or on a Mac without a checkout:
 gh api repos/okbytes/whats-next/contents/scripts/install.sh \
