@@ -12,6 +12,10 @@ struct MeetingEvent: Identifiable, Hashable, Sendable {
     /// EventKit's `calendarItemIdentifier` — the only handle Calendar.app's `ical://` URL accepts.
     let calendarItemID: String
 
+    /// Published free/busy calendars send all-day events as timed midnight-to-midnight blocks with
+    /// `isAllDay` unset, so length decides too. 23 hours is the shortest day, on spring-forward.
+    var coversWholeDay: Bool { isAllDay || end.timeIntervalSince(start) >= 23 * 60 * 60 }
+
     func isInProgress(now: Date) -> Bool { start <= now && now < end }
 
     /// Incorporates `start` so recurring instances get distinct IDs and rescheduled occurrences

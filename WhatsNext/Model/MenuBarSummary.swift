@@ -37,7 +37,7 @@ enum MenuBarSummary {
 
     /// Timed, valid (`end > start`), not-declined, not-yet-ended events in deterministic start order.
     static func agenda(from events: [MeetingEvent], now: Date) -> [MeetingEvent] {
-        sorted(events.filter { !$0.isAllDay && !$0.isDeclined && $0.end > $0.start && $0.end > now })
+        sorted(events.filter { !$0.coversWholeDay && !$0.isDeclined && $0.end > $0.start && $0.end > now })
     }
 
     /// Today's remaining agenda plus any imminent (<= 30 min) cross-midnight event.

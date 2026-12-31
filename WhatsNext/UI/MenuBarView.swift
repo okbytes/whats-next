@@ -12,7 +12,6 @@ struct CalendarMenuBarLabel: View {
                 showTitles: model.showTitles)
             if let badge = display.badge, let label = timeLabel(display.text, badge: badge) {
                 Image(nsImage: label)
-                    .renderingMode(.template)
                     .accessibilityLabel("What's Next: \(display.text)")
             } else {
                 Text(display.text)
@@ -47,7 +46,10 @@ struct CalendarMenuBarLabel: View {
             .foregroundStyle(.black)
         )
         renderer.scale = 2
-        return renderer.nsImage
+        let image = renderer.nsImage
+        // The status item ignores SwiftUI's `.renderingMode(.template)` and would draw this black.
+        image?.isTemplate = true
+        return image
     }
 }
 

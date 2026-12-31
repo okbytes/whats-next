@@ -107,6 +107,10 @@ struct CalendarTests {
             event(id: "short-early-b", start: 0, minutes: 30),
             event(id: "short-early-a", start: 0, minutes: 30),
             event(id: "allday", start: 30, isAllDay: true),
+            // Published free/busy calendars send all-day events as timed midnight-to-midnight blocks.
+            event(id: "timed-allday", start: 0, minutes: 24 * 60),
+            event(id: "timed-allday-spring-forward", start: 0, minutes: 23 * 60),
+            event(id: "timed-multiday", start: 0, minutes: 48 * 60),
             event(id: "declined", start: 30, isDeclined: true),
             event(id: "zero", start: 10, minutes: 0),
             event(id: "invalid", start: 20, minutes: -15)
