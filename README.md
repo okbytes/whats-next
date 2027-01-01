@@ -37,6 +37,8 @@ open WhatsNext.xcodeproj
 
 ### Signed & notarized releases
 
+If the team’s Developer ID Application identity is missing from the local keychain, the release script uses Xcode’s cloud-managed signing. Sign in to Xcode with a team account that has permission to use it.
+
 Release builds sign with `Developer ID Application`, secure timestamp, and Hardened Runtime (with `com.apple.security.personal-information.calendars` so TCC prompts work on fresh Macs), and notarize using an App Store Connect Team API key configured in `~/.config/apple-notary/config` (`NOTARY_KEY_ID`, `NOTARY_ISSUER`, plus `AuthKey_<KEY_ID>.p8`, or via `NOTARY_KEY` / `NOTARY_KEY_ID` / `NOTARY_ISSUER`):
 
 ```sh

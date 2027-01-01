@@ -21,10 +21,10 @@ BUNDLE_ID="com.okbytes.whats-next"
 EXPECTED_TEAM_ID="${EXPECTED_TEAM_ID:-P4RDBS9676}"
 DEV_ID_REQUIREMENT="anchor apple generic and identifier \"$BUNDLE_ID\" and certificate 1[field.1.2.840.113635.100.6.2.6] and certificate leaf[field.1.2.840.113635.100.6.1.13] and certificate leaf[subject.OU] = \"$EXPECTED_TEAM_ID\""
 APP="$DERIVED/Build/Products/Release/$APP_NAME"
-CHECK=""
+WORK_DIR=""
 
 cleanup() {
-    [ -n "$CHECK" ] && rm -rf "$CHECK"
+    [ -n "$WORK_DIR" ] && rm -rf "$WORK_DIR"
 }
 trap cleanup EXIT
 
@@ -176,8 +176,6 @@ fi
 TAG="v$VERSION"
 ZIP="build/WhatsNext-$VERSION.zip"
 
-security find-identity -p codesigning -v | grep -q '"Developer ID Application' ||
-    fail "No Developer ID Application certificate in the keychain."
 if ! notary_err="$(xcrun notarytool history "${NOTARY_AUTH[@]}" 2>&1 >/dev/null)"; then
     fail "Notary authentication failed ($NOTARY_DESC): $(grep -m1 . <<<"$notary_err" || echo "notarytool failed.")"
 fi
@@ -209,10 +207,30 @@ echo "▸ Generating WhatsNext.xcodeproj…"
 xcodegen generate >/dev/null
 
 echo "▸ Building What's Next $VERSION ($(git rev-parse --short "$COMMIT"))…"
-xcodebuild -project WhatsNext.xcodeproj -scheme WhatsNext -configuration Release \
-    -derivedDataPath "$DERIVED" -destination platform=macOS \
-    MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
-    clean build -quiet
+WORK_DIR="$(mktemp -d)"
+build_args=(
+    -project WhatsNext.xcodeproj -scheme WhatsNext -configuration Release
+    -derivedDataPath "$DERIVED" -quiet
+    MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
+)
+if security find-identity -p codesigning -v | grep -F '"Developer ID Application:' | grep -F "($EXPECTED_TEAM_ID)" >/dev/null; then
+    xcodebuild "${build_args[@]}" -destination platform=macOS clean build
+else
+    echo "▸ Using Xcode cloud-managed Developer ID signing…"
+    # Xcode signs the archive for development, then signs the exported app for distribution.
+    archive="$WORK_DIR/WhatsNext.xcarchive"
+    options="$WORK_DIR/ExportOptions.plist"
+    plutil -create xml1 "$options"
+    plutil -insert method -string developer-id "$options"
+    plutil -insert teamID -string "$EXPECTED_TEAM_ID" "$options"
+    plutil -insert signingStyle -string automatic "$options"
+    plutil -insert manageAppVersionAndBuildNumber -bool false "$options"
+    xcodebuild "${build_args[@]}" -destination 'generic/platform=macOS' -archivePath "$archive" \
+        CODE_SIGN_STYLE=Automatic CODE_SIGN_IDENTITY="Apple Development" OTHER_CODE_SIGN_FLAGS="" clean archive
+    xcodebuild -exportArchive -archivePath "$archive" -exportPath "$WORK_DIR/export" \
+        -exportOptionsPlist "$options" -allowProvisioningUpdates
+    APP="$WORK_DIR/export/$APP_NAME"
+fi
 ./scripts/verify-signature.sh "$APP"
 
 echo "▸ Notarizing ($NOTARY_DESC)…"
@@ -233,9 +251,8 @@ rm -f "$ZIP"
 ditto -c -k --keepParent "$APP" "$ZIP"
 
 echo "▸ Verifying shipped archive…"
-CHECK="$(mktemp -d)"
-ditto -x -k "$ZIP" "$CHECK"
-SHIPPED="$CHECK/$APP_NAME"
+ditto -x -k "$ZIP" "$WORK_DIR"
+SHIPPED="$WORK_DIR/$APP_NAME"
 [ "$(plutil -extract CFBundleIdentifier raw "$SHIPPED/Contents/Info.plist")" = "$BUNDLE_ID" ] ||
     fail "Shipped bundle ID mismatch."
 [ "$(plutil -extract CFBundleShortVersionString raw "$SHIPPED/Contents/Info.plist")" = "$VERSION" ] ||
