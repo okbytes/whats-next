@@ -277,7 +277,6 @@ final class CalendarStore {
         colorsByCalendarID: [String: MeetingEvent.CalendarColor]
     ) -> MeetingEvent? {
         guard event.status != .canceled,
-            event.availability != .free,
             let start = event.startDate,
             let end = event.endDate,
             end > start,

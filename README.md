@@ -7,6 +7,7 @@ Extracted and stripped down from [Tinycast](https://github.com/okbytes/tinycast)
 ## What it does
 
 - **Auto-hiding menu bar**: Disappears completely when nothing is upcoming today (reopen the app from Finder or Spotlight anytime to open Settings).
+- Timed events marked **Free** appear alongside busy events. Canceled, declined, and all-day events stay hidden.
 - **Compact display** shows the start time (`10:00 AM`, `1:30 PM`), then minutes until start (`49m`), then time remaining (`-25m`). Time-only labels use a standalone @, an hourglass, and a filled play triangle inside an outlined circle. Titled labels use two spaces (`Standup  10:00 AM`).
 - **Settings** include a **Show titles** switch and a **Day starts at** time picker (default **6:00 AM**, DST-safe).
 - **Click for today's schedule**: Compact time ranges (`10:00–10:30 AM`) for today's remaining events, click-to-open in Calendar.app (series-level for recurring events), and **Reload Calendars** to nudge macOS to sync calendar sources.
